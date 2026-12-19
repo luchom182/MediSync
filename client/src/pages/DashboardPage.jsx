@@ -221,7 +221,7 @@ export const DashboardPage = () => {
                 type="button"
                 className="surface-card interactive"
                 onClick={() => setSelectedStatusFilter('Pendiente')}
-                style={{ padding: '14px', textAlign: 'left' }}
+                style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Programadas
@@ -235,7 +235,7 @@ export const DashboardPage = () => {
                 type="button"
                 className="surface-card interactive"
                 onClick={() => setSelectedStatusFilter('Por agendar')}
-                style={{ padding: '14px', textAlign: 'left' }}
+                style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Por agendar
@@ -249,7 +249,7 @@ export const DashboardPage = () => {
                 type="button"
                 className="surface-card interactive"
                 onClick={() => setSelectedStatusFilter('Completada')}
-                style={{ padding: '14px', textAlign: 'left' }}
+                style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Realizadas
@@ -263,7 +263,7 @@ export const DashboardPage = () => {
                 type="button"
                 className="surface-card interactive"
                 onClick={() => setActiveTab('documentos')}
-                style={{ padding: '14px', textAlign: 'left' }}
+                style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Archivos PDF/Foto
