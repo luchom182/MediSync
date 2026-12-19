@@ -14,13 +14,18 @@ const AppointmentDetailModal = lazy(() => import('../components/AppointmentDetai
 const FamilyManagerModal = lazy(() => import('../components/FamilyManagerModal').then((m) => ({ default: m.FamilyManagerModal })));
 const ProfileModal = lazy(() => import('../components/ProfileModal').then((m) => ({ default: m.ProfileModal })));
 
+const isActiveEstado = (estado) => estado === 'Pendiente' || estado === 'Por agendar';
+
 const sortCitas = (list) =>
   [...list].sort((a, b) => {
+    const aActive = isActiveEstado(a.estado);
+    const bActive = isActiveEstado(b.estado);
+    if (aActive !== bActive) return aActive ? -1 : 1;
     const aEmpty = !a.fecha;
     const bEmpty = !b.fecha;
     if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
     const dateCmp = String(a.fecha || '').localeCompare(String(b.fecha || ''));
-    if (dateCmp !== 0) return dateCmp;
+    if (dateCmp !== 0) return aActive ? dateCmp : -dateCmp;
     return String(a.hora || '').localeCompare(String(b.hora || ''));
   });
 
@@ -168,6 +173,9 @@ export const DashboardPage = () => {
     if (change.type === 'cita_updated' && change.cita) {
       const normalized = normalizeCitaSummary(change.cita);
       setCitas((prev) => sortCitas(prev.map((c) => (c.id === normalized.id ? normalized : c))));
+      if (normalized.archivos_adjuntos > 0) {
+        setVaultRefreshKey((k) => k + 1);
+      }
     } else if (change.type === 'cita_docs_updated' && change.citaId) {
       setCitas((prev) =>
         prev.map((c) => (c.id === change.citaId ? { ...c, ...change.counts } : c))

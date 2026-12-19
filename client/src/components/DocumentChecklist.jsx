@@ -144,9 +144,9 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
 
   return (
     <div style={{ marginTop: '14px' }}>
-      <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--ink-primary)', marginBottom: '3px' }}>
+      <h3 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--ink-primary)', marginBottom: '3px' }}>
         Requisitos y documentos clínicos
-      </h4>
+      </h3>
       <p style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', marginBottom: '12px' }}>
         Adjunta fotos o PDFs (máx. 10 MB) en almacenamiento privado para llevarlos a la consulta.
       </p>

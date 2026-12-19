@@ -58,7 +58,7 @@ const ToastOverlays = ({ controllerRef }) => {
       {/* Aviso amable si el servidor gratuito en Render tarda unos segundos en despertar */}
       {isServerWaking && (
         <div className="waking-banner" role="status">
-          <Loader2 size={15} className="spin" />
+          <Loader2 size={15} className="spin" style={{ flexShrink: 0 }} />
           <span>Conectando con el servidor seguro de MediSync...</span>
         </div>
       )}

@@ -62,7 +62,7 @@ export const FamilyView = ({
               )}
             </div>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{user?.nombre}</h3>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{user?.nombre}</h2>
               <span className="pill pill-urgency-soon" style={{ marginTop: '3px' }}>
                 <ShieldCheck size={12} />
                 <span>Titular de cuenta</span>

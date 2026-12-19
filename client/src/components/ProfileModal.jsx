@@ -108,7 +108,7 @@ export const ProfileModal = ({ isOpen, refreshKey = 0, onClose }) => {
               src={user.avatar_url}
               alt={user.nombre}
               referrerPolicy="no-referrer"
-              style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--border)' }}
+              style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }}
             />
           ) : (
             <div style={{

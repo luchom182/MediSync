@@ -1,5 +1,5 @@
-const CACHE_NAME = 'medisync-shell-v4';
-const ASSETS_CACHE_NAME = 'medisync-assets-v4';
+const CACHE_NAME = 'medisync-shell-v5';
+const ASSETS_CACHE_NAME = 'medisync-assets-v5';
 const VALID_CACHES = [CACHE_NAME, ASSETS_CACHE_NAME];
 const MAX_ASSET_ENTRIES = 40;
 const MAX_SHELL_ENTRIES = 30;
@@ -84,14 +84,16 @@ self.addEventListener('fetch', (event) => {
       const networkPromise = fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            event.waitUntil(
-              cache.put(request, copy).then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES)).catch(() => {})
-            );
+            return cache
+              .put(request, response.clone())
+              .then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES))
+              .catch(() => {})
+              .then(() => response);
           }
           return response;
         })
         .catch(() => cached);
+      event.waitUntil(networkPromise.catch(() => {}));
       return cached || networkPromise;
     })
   );
