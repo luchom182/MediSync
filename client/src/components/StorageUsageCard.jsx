@@ -61,12 +61,15 @@ const UsageBar = ({ label, icon: Icon, usedMB, limitMB, percent, status, detail 
 export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
   const [usage, setUsage] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
 
     setLoading(true);
+    setLoadError(false);
     api
       .get('/users/storage-usage', { signal: controller.signal })
       .then((res) => {
@@ -74,8 +77,10 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
           setUsage(res.usage);
         }
       })
-      .catch(() => {
-        // Silencioso si no hay conexión o se abortó
+      .catch((err) => {
+        if (!cancelled && err?.name !== 'AbortError') {
+          setLoadError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -85,7 +90,7 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
       cancelled = true;
       controller.abort();
     };
-  }, [refreshKey]);
+  }, [refreshKey, retryCount]);
 
   if (loading && !usage) {
     return (
@@ -93,7 +98,39 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
     );
   }
 
-  if (!usage) return null;
+  if (!usage) {
+    if (!loadError) return null;
+    return (
+      <section
+        aria-label="Uso de espacio gratuito"
+        className={compact ? undefined : 'surface-card'}
+        style={{
+          padding: '12px 14px',
+          marginBottom: compact ? '0' : '18px',
+          backgroundColor: compact ? 'var(--bg-canvas)' : undefined,
+          border: compact ? '1px solid var(--border)' : undefined,
+          borderRadius: compact ? 'var(--radius-sm)' : undefined,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          flexWrap: 'wrap'
+        }}
+      >
+        <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+          Uso de espacio no disponible temporalmente (actualizando servidor).
+        </span>
+        <button
+          type="button"
+          onClick={() => setRetryCount((c) => c + 1)}
+          className="btn-secondary"
+          style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+        >
+          Reintentar
+        </button>
+      </section>
+    );
+  }
 
   const { database, storage } = usage;
   const hasHighUsage = database.percent >= 80 || storage.percent >= 80;

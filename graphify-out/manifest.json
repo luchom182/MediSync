@@ -320,8 +320,8 @@
     "semantic_hash": ""
   },
   "client/src/components/StorageUsageCard.jsx": {
-    "mtime": 1797701464.4390485,
-    "ast_hash": "25c7a1f7e8f02b095819ab68654baeff",
+    "mtime": 1797702715.9839199,
+    "ast_hash": "8cc6cc99ff5a65147c5085e6e877dc81",
     "semantic_hash": ""
   },
   "server/src/services/usageService.js": {
