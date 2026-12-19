@@ -2,26 +2,32 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Navbar } from '../components/Navbar';
 import { AppointmentCard } from '../components/AppointmentCard';
+import { CalendarView } from '../components/CalendarView';
+import { FamilyView } from '../components/FamilyView';
+import { DocumentsVaultView } from '../components/DocumentsVaultView';
 import { CreateAppointmentModal } from '../components/CreateAppointmentModal';
 import { AppointmentDetailModal } from '../components/AppointmentDetailModal';
 import { FamilyManagerModal } from '../components/FamilyManagerModal';
 import { ProfileModal } from '../components/ProfileModal';
 import { api } from '../services/api';
-import { getAppointmentUrgency } from '../utils/dateUtils';
-import { Search, Calendar, PlusCircle, Users, BellRing } from 'lucide-react';
+import { formatDateParts, formatHourShort, getAppointmentUrgency } from '../utils/dateUtils';
+import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope } from 'lucide-react';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState('agenda');
   const [citas, setCitas] = useState([]);
   const [familiares, setFamiliares] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [selectedFilter, setSelectedFilter] = useState('Todas');
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState('Activas');
+  const [selectedTypeFilter, setSelectedTypeFilter] = useState('Todos');
   const [selectedFamiliarFilter, setSelectedFamiliarFilter] = useState('todos');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [createInitialDate, setCreateInitialDate] = useState('');
   const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [selectedCitaId, setSelectedCitaId] = useState(null);
@@ -33,8 +39,7 @@ export const DashboardPage = () => {
         setFamiliares(res.familiares);
         setSelectedFamiliarFilter((current) => {
           if (current === 'todos' || current === 'titular') return current;
-          const stillExists = res.familiares.some((f) => String(f.id) === String(current));
-          return stillExists ? current : 'todos';
+          return res.familiares.some((f) => String(f.id) === String(current)) ? current : 'todos';
         });
       }
     } catch (e) {
@@ -42,17 +47,11 @@ export const DashboardPage = () => {
     }
   };
 
-  // Cargar todas las citas del paciente seleccionado (sin pre-filtrar estado)
-  // para mantener los contadores de estadísticas exactos al cambiar de pestaña.
   const fetchCitas = async () => {
     setLoading(true);
     setError(null);
     try {
-      let endpoint = '/citas';
-      if (selectedFamiliarFilter !== 'todos') {
-        endpoint += `?familiar_id=${encodeURIComponent(selectedFamiliarFilter)}`;
-      }
-      const res = await api.get(endpoint);
+      const res = await api.get('/citas');
       if (res.success && res.citas) {
         setCitas(res.citas);
       }
@@ -65,11 +64,8 @@ export const DashboardPage = () => {
 
   useEffect(() => {
     fetchFamiliares();
-  }, []);
-
-  useEffect(() => {
     fetchCitas();
-  }, [selectedFamiliarFilter]);
+  }, []);
 
   const handleFamilyUpdate = (deletedFamiliarId) => {
     if (deletedFamiliarId && String(selectedFamiliarFilter) === String(deletedFamiliarId)) {
@@ -79,268 +75,373 @@ export const DashboardPage = () => {
     fetchCitas();
   };
 
-  // Estadísticas consistentes sobre todo el ámbito del paciente seleccionado
-  const totalCount = citas.length;
-  const pendientesCount = useMemo(() => citas.filter((c) => c.estado === 'Pendiente').length, [citas]);
-  const completadasCount = useMemo(() => citas.filter((c) => c.estado === 'Completada').length, [citas]);
+  const handleOpenCreate = (dateStr = '') => {
+    setCreateInitialDate(dateStr);
+    setIsCreateModalOpen(true);
+  };
 
-  // Citas urgentes (hoy o mañana) pendientes
-  const urgentAlerts = useMemo(() => {
-    return citas.filter((c) => {
-      const u = getAppointmentUrgency(c);
-      return u && (u.type === 'today' || u.type === 'tomorrow');
-    });
-  }, [citas]);
+  // Citas filtradas por ámbito de paciente (base para estadísticas consistentes)
+  const patientScopedCitas = useMemo(() => {
+    if (selectedFamiliarFilter === 'todos') return citas;
+    if (selectedFamiliarFilter === 'titular') return citas.filter((c) => !c.familiar_id);
+    return citas.filter((c) => String(c.familiar_id) === String(selectedFamiliarFilter));
+  }, [citas, selectedFamiliarFilter]);
 
-  // Filtro instantáneo por estado + búsqueda de texto
+  // Métricas exactas del ámbito seleccionado
+  const stats = useMemo(() => {
+    const pendientes = patientScopedCitas.filter((c) => c.estado === 'Pendiente').length;
+    const porAgendar = patientScopedCitas.filter((c) => c.estado === 'Por agendar').length;
+    const completadas = patientScopedCitas.filter((c) => c.estado === 'Completada').length;
+    const adjuntos = patientScopedCitas.reduce((acc, c) => acc + (Number(c.archivos_adjuntos) || 0), 0);
+    return { pendientes, porAgendar, completadas, adjuntos };
+  }, [patientScopedCitas]);
+
+  // Próxima cita destacada (Hero Card)
+  const nextUpcomingCita = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    return patientScopedCitas.find((c) => c.estado === 'Pendiente' && c.fecha && c.fecha >= todayStr) || null;
+  }, [patientScopedCitas]);
+
+  // Lista final filtrada por estado, tipo y búsqueda
   const filteredCitas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return citas.filter((c) => {
-      if (selectedFilter !== 'Todas' && c.estado !== selectedFilter) {
-        return false;
-      }
+    return patientScopedCitas.filter((c) => {
+      if (selectedStatusFilter === 'Activas' && c.estado !== 'Pendiente' && c.estado !== 'Por agendar') return false;
+      if (selectedStatusFilter === 'Pendiente' && c.estado !== 'Pendiente') return false;
+      if (selectedStatusFilter === 'Por agendar' && c.estado !== 'Por agendar') return false;
+      if (selectedStatusFilter === 'Completada' && c.estado !== 'Completada') return false;
+      if (selectedStatusFilter === 'Cancelada' && c.estado !== 'Cancelada') return false;
+
+      if (selectedTypeFilter !== 'Todos' && (c.tipo || 'Consulta') !== selectedTypeFilter) return false;
+
       if (!q) return true;
-      const familiarName = (c.familiar_nombre || '').toLowerCase();
       return (
-        c.titulo.toLowerCase().includes(q) ||
-        c.doctor.toLowerCase().includes(q) ||
-        c.especialidad.toLowerCase().includes(q) ||
-        c.lugar.toLowerCase().includes(q) ||
-        familiarName.includes(q)
+        (c.titulo || '').toLowerCase().includes(q) ||
+        (c.doctor || '').toLowerCase().includes(q) ||
+        (c.especialidad || '').toLowerCase().includes(q) ||
+        (c.lugar || '').toLowerCase().includes(q) ||
+        (c.familiar_nombre || '').toLowerCase().includes(q)
       );
     });
-  }, [citas, selectedFilter, searchQuery]);
+  }, [patientScopedCitas, selectedStatusFilter, selectedTypeFilter, searchQuery]);
+
+  const navCounts = useMemo(() => ({
+    agenda: citas.filter((c) => c.estado === 'Pendiente' || c.estado === 'Por agendar').length,
+    familia: familiares.length,
+    documentos: citas.reduce((acc, c) => acc + (Number(c.archivos_adjuntos) || 0), 0)
+  }), [citas, familiares]);
+
+  const firstName = (user?.nombre || 'Bienvenido').split(' ')[0];
+  const heroDate = formatDateParts(nextUpcomingCita?.fecha);
+  const heroUrgency = getAppointmentUrgency(nextUpcomingCita);
 
   return (
-    <div className="mobile-app-shell">
+    <div className="app-shell">
       <Navbar
-        onOpenCreateModal={() => setIsCreateModalOpen(true)}
-        onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
+        onOpenCreateModal={() => handleOpenCreate('')}
         onOpenProfile={() => setIsProfileModalOpen(true)}
+        counts={navCounts}
       />
 
-      <main style={{ padding: '16px', flex: 1 }}>
-        {/* Welcome Section */}
-        <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+      <main className="app-main">
+        {activeTab === 'agenda' && (
           <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff' }}>
-              Hola, {user?.nombre || 'Cabeza de Hogar'} 👋
-            </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Gestionas la salud y citas de tu grupo familiar.
-            </p>
-          </div>
-          <button
-            onClick={() => setIsFamilyModalOpen(true)}
-            style={{
-              background: 'rgba(99, 102, 241, 0.15)',
-              color: '#818cf8',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              borderRadius: 'var(--radius-md)',
-              padding: '6px 10px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <Users size={14} />
-            <span>{familiares.length} Familiares</span>
-          </button>
-        </div>
-
-        {/* Banner de Citas Próximas (Hoy / Mañana) */}
-        {!loading && urgentAlerts.length > 0 && (
-          <div
-            onClick={() => setSelectedCitaId(urgentAlerts[0].id)}
-            style={{
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '12px 14px',
-              marginBottom: '14px',
-              borderRadius: 'var(--radius-md)',
-              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(239, 68, 68, 0.14))',
-              border: '1px solid rgba(245, 158, 11, 0.4)'
-            }}
-          >
-            <BellRing size={20} color="#fcd34d" style={{ flexShrink: 0 }} />
-            <div style={{ flex: 1 }}>
-              <p style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fef3c7' }}>
-                {urgentAlerts.length === 1
-                  ? `Próxima cita: ${urgentAlerts[0].titulo}`
-                  : `Tienes ${urgentAlerts.length} citas entre hoy y mañana`}
-              </p>
-              <p style={{ fontSize: '0.75rem', color: '#fde68a' }}>
-                {urgentAlerts[0].familiar_nombre ? `${urgentAlerts[0].familiar_nombre} · ` : ''}
-                {urgentAlerts[0].fecha} a las {urgentAlerts[0].hora} — toca para revisar documentos
-              </p>
+            {/* Cabecera editorial */}
+            <div className="page-header">
+              <div>
+                <h1 className="page-title">Hola, {firstName}</h1>
+                <p className="page-subtitle">
+                  Resumen clínico y agenda de tu núcleo familiar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenCreate('')}
+                className="btn-primary"
+              >
+                <Plus size={16} />
+                <span>Nueva cita</span>
+              </button>
             </div>
+
+            {/* Hero Próxima Cita */}
+            {!loading && nextUpcomingCita && (
+              <section className="hero-pass" onClick={() => setSelectedCitaId(nextUpcomingCita.id)}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#E5B687' }}>
+                    Próxima cita {heroUrgency ? `· ${heroUrgency.label}` : ''}
+                  </span>
+                  <span style={{ fontSize: '0.76rem', fontWeight: 600, padding: '3px 10px', borderRadius: '999px', backgroundColor: 'rgba(247,245,240,0.14)' }}>
+                    {nextUpcomingCita.familiar_nombre
+                      ? `${nextUpcomingCita.familiar_nombre} (${nextUpcomingCita.familiar_parentesco})`
+                      : 'Titular'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '16px', flexWrap: 'wrap' }}>
+                  <div>
+                    <h2 className="font-serif" style={{ fontSize: '1.45rem', fontWeight: 600, lineHeight: 1.2, marginBottom: '8px' }}>
+                      {nextUpcomingCita.titulo}
+                    </h2>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '0.84rem', color: 'rgba(247,245,240,0.85)' }}>
+                      {heroDate && (
+                        <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                          {heroDate.full}{nextUpcomingCita.hora ? ` · ${formatHourShort(nextUpcomingCita.hora)}` : ''}
+                        </span>
+                      )}
+                      {nextUpcomingCita.doctor && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Stethoscope size={14} />
+                          <span>{nextUpcomingCita.doctor}</span>
+                        </span>
+                      )}
+                      {nextUpcomingCita.lugar && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <MapPin size={14} />
+                          <span>{nextUpcomingCita.lugar}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: '#E5B687' }}>
+                    <span>Ver requisitos</span>
+                    <ArrowRight size={15} />
+                  </span>
+                </div>
+              </section>
+            )}
+
+            {/* Métricas limpias */}
+            <div className="stats-grid" style={{ marginBottom: '20px' }}>
+              <button
+                type="button"
+                className="surface-card interactive"
+                onClick={() => setSelectedStatusFilter('Pendiente')}
+                style={{ padding: '14px', textAlign: 'left' }}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Programadas
+                </span>
+                <div className="font-serif tabular-nums" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--ink-primary)', marginTop: '2px' }}>
+                  {stats.pendientes}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="surface-card interactive"
+                onClick={() => setSelectedStatusFilter('Por agendar')}
+                style={{ padding: '14px', textAlign: 'left' }}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Por agendar
+                </span>
+                <div className="font-serif tabular-nums" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--status-unscheduled)', marginTop: '2px' }}>
+                  {stats.porAgendar}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="surface-card interactive"
+                onClick={() => setSelectedStatusFilter('Completada')}
+                style={{ padding: '14px', textAlign: 'left' }}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Realizadas
+                </span>
+                <div className="font-serif tabular-nums" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--status-completed)', marginTop: '2px' }}>
+                  {stats.completadas}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="surface-card interactive"
+                onClick={() => setActiveTab('documentos')}
+                style={{ padding: '14px', textAlign: 'left' }}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--ink-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Archivos PDF/Foto
+                </span>
+                <div className="font-serif tabular-nums" style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--brand-ink)', marginTop: '2px' }}>
+                  {stats.adjuntos}
+                </div>
+              </button>
+            </div>
+
+            {/* Buscador + Filtros */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+                  <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    placeholder="Buscar por paciente, especialidad, médico o clínica..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="input-field"
+                    style={{ paddingLeft: '36px' }}
+                  />
+                </div>
+
+                <select
+                  value={selectedTypeFilter}
+                  onChange={(e) => setSelectedTypeFilter(e.target.value)}
+                  className="input-field"
+                  style={{ width: 'auto', minWidth: '145px' }}
+                  aria-label="Filtrar por tipo"
+                >
+                  <option value="Todos">Todos los tipos</option>
+                  <option value="Consulta">Consultas</option>
+                  <option value="Examen">Exámenes</option>
+                  <option value="Control">Controles</option>
+                  <option value="Procedimiento">Procedimientos</option>
+                </select>
+              </div>
+
+              {/* Chips por paciente */}
+              <div className="chip-row">
+                <button
+                  type="button"
+                  onClick={() => setSelectedFamiliarFilter('todos')}
+                  className={`filter-chip ${selectedFamiliarFilter === 'todos' ? 'active' : ''}`}
+                >
+                  Todos ({citas.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFamiliarFilter('titular')}
+                  className={`filter-chip ${selectedFamiliarFilter === 'titular' ? 'active' : ''}`}
+                >
+                  Titular
+                </button>
+                {familiares.map((fam) => (
+                  <button
+                    key={fam.id}
+                    type="button"
+                    onClick={() => setSelectedFamiliarFilter(String(fam.id))}
+                    className={`filter-chip ${selectedFamiliarFilter === String(fam.id) ? 'active' : ''}`}
+                  >
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: fam.color_tag || 'var(--brand)' }} />
+                    <span>{fam.nombre} · {fam.parentesco}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Pestañas por estado */}
+              <div className="chip-row">
+                {[
+                  { id: 'Activas', label: 'Activas' },
+                  { id: 'Pendiente', label: 'Programadas' },
+                  { id: 'Por agendar', label: 'Por agendar' },
+                  { id: 'Completada', label: 'Historial (Realizadas)' },
+                  { id: 'Todas', label: 'Todas' },
+                  { id: 'Cancelada', label: 'Canceladas' }
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSelectedStatusFilter(tab.id)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 'var(--radius-xs)',
+                      border: 'none',
+                      backgroundColor: selectedStatusFilter === tab.id ? 'var(--brand-soft)' : 'transparent',
+                      color: selectedStatusFilter === tab.id ? 'var(--brand-ink)' : 'var(--ink-muted)',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lista de Citas */}
+            {loading ? (
+              <div className="cards-grid">
+                <div className="skeleton" style={{ height: '132px' }} />
+                <div className="skeleton" style={{ height: '132px' }} />
+              </div>
+            ) : error ? (
+              <div className="surface-card" style={{ textAlign: 'center', padding: '28px 20px' }}>
+                <p style={{ color: 'var(--status-cancelled)', fontWeight: 600, marginBottom: '12px' }}>{error}</p>
+                <button type="button" onClick={fetchCitas} className="btn-secondary">
+                  Reintentar
+                </button>
+              </div>
+            ) : filteredCitas.length > 0 ? (
+              <div className="cards-grid">
+                {filteredCitas.map((cita) => (
+                  <AppointmentCard
+                    key={cita.id}
+                    cita={cita}
+                    onClick={(c) => setSelectedCitaId(c.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="surface-card" style={{ textAlign: 'center', padding: '42px 20px' }}>
+                <Calendar size={32} color="var(--ink-muted)" style={{ marginBottom: '10px' }} />
+                <h3 className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '6px' }}>
+                  No hay registros en esta vista
+                </h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginBottom: '18px', maxWidth: '340px', margin: '0 auto 18px' }}>
+                  {searchQuery
+                    ? 'Prueba con otro término o limpia los filtros.'
+                    : 'Agenda una nueva consulta, examen o guarda una orden "Por agendar".'}
+                </p>
+                <button type="button" onClick={() => handleOpenCreate('')} className="btn-primary">
+                  <Plus size={16} />
+                  <span>Crear primer registro</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Stats Chips */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '16px' }}>
-          <div className="glass-card" style={{ padding: '10px 12px', textAlign: 'center', cursor: 'pointer' }} onClick={() => setSelectedFilter('Todas')}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>TOTAL CITAS</span>
-            <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff' }}>{totalCount}</span>
-          </div>
-          <div className="glass-card" style={{ padding: '10px 12px', textAlign: 'center', borderColor: 'rgba(245, 158, 11, 0.3)', cursor: 'pointer' }} onClick={() => setSelectedFilter('Pendiente')}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--status-pending)', display: 'block', fontWeight: 600 }}>PENDIENTES</span>
-            <span style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--status-pending)' }}>{pendientesCount}</span>
-          </div>
-          <div className="glass-card" style={{ padding: '10px 12px', textAlign: 'center', borderColor: 'rgba(16, 185, 129, 0.3)', cursor: 'pointer' }} onClick={() => setSelectedFilter('Completada')}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--status-completed)', display: 'block', fontWeight: 600 }}>LISTAS</span>
-            <span style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--status-completed)' }}>{completadasCount}</span>
-          </div>
-        </div>
-
-        {/* Search Bar */}
-        <div style={{ position: 'relative', marginBottom: '12px' }}>
-          <Search size={18} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-          <input
-            type="text"
-            placeholder="Buscar por familiar, médico, lugar o especialidad..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input-field"
-            style={{ paddingLeft: '38px', fontSize: '0.88rem' }}
+        {activeTab === 'calendario' && (
+          <CalendarView
+            citas={citas}
+            onSelectCita={(c) => setSelectedCitaId(c.id)}
+            onCreateForDate={(dateStr) => handleOpenCreate(dateStr)}
           />
-        </div>
+        )}
 
-        {/* Filter Chips por Núcleo Familiar */}
-        <div style={{ marginBottom: '10px' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-dim)', display: 'block', marginBottom: '4px', textTransform: 'uppercase' }}>
-            FILTRAR POR PACIENTE
-          </label>
-          <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }}>
-            <button
-              onClick={() => setSelectedFamiliarFilter('todos')}
-              style={{
-                padding: '5px 12px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid',
-                borderColor: selectedFamiliarFilter === 'todos' ? 'transparent' : 'var(--border-color)',
-                background: selectedFamiliarFilter === 'todos' ? 'var(--primary)' : 'rgba(30, 41, 59, 0.6)',
-                color: selectedFamiliarFilter === 'todos' ? '#fff' : 'var(--text-muted)',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer'
-              }}
-            >
-              👥 Todos
-            </button>
-            <button
-              onClick={() => setSelectedFamiliarFilter('titular')}
-              style={{
-                padding: '5px 12px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid',
-                borderColor: selectedFamiliarFilter === 'titular' ? 'transparent' : 'var(--border-color)',
-                background: selectedFamiliarFilter === 'titular' ? 'var(--primary)' : 'rgba(30, 41, 59, 0.6)',
-                color: selectedFamiliarFilter === 'titular' ? '#fff' : 'var(--text-muted)',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer'
-              }}
-            >
-              👤 Mis Citas (Titular)
-            </button>
-            {familiares.map((fam) => (
-              <button
-                key={fam.id}
-                onClick={() => setSelectedFamiliarFilter(fam.id.toString())}
-                style={{
-                  padding: '5px 12px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  borderRadius: 'var(--radius-full)',
-                  border: '1px solid',
-                  borderColor: selectedFamiliarFilter === fam.id.toString() ? 'transparent' : 'var(--border-color)',
-                  background: selectedFamiliarFilter === fam.id.toString() ? fam.color_tag || 'var(--primary)' : 'rgba(30, 41, 59, 0.6)',
-                  color: '#fff',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer'
-                }}
-              >
-                👥 {fam.nombre} ({fam.parentesco})
-              </button>
-            ))}
-          </div>
-        </div>
+        {activeTab === 'familia' && (
+          <FamilyView
+            user={user}
+            familiares={familiares}
+            citas={citas}
+            onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
+            onInspectPatientAgenda={(famId) => {
+              setSelectedFamiliarFilter(famId);
+              setSelectedStatusFilter('Todas');
+              setActiveTab('agenda');
+            }}
+          />
+        )}
 
-        {/* Filter Tabs por Estado de Cita */}
-        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '16px' }}>
-          {['Todas', 'Pendiente', 'Completada', 'Cancelada'].map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setSelectedFilter(filter)}
-              style={{
-                padding: '5px 12px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                borderRadius: 'var(--radius-full)',
-                border: '1px solid',
-                borderColor: selectedFilter === filter ? 'transparent' : 'var(--border-color)',
-                background: selectedFilter === filter ? 'linear-gradient(135deg, var(--primary), var(--secondary))' : 'rgba(30, 41, 59, 0.4)',
-                color: selectedFilter === filter ? '#fff' : 'var(--text-muted)',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer'
-              }}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-
-        {/* Appointments List */}
-        {loading ? (
-          <div>
-            <div className="glass-card skeleton" style={{ height: '140px', marginBottom: '12px' }} />
-            <div className="glass-card skeleton" style={{ height: '140px', marginBottom: '12px' }} />
-          </div>
-        ) : error ? (
-          <div className="glass-card" style={{ textAlign: 'center', color: '#f87171', padding: '24px' }}>
-            <p>{error}</p>
-            <button onClick={fetchCitas} className="btn-secondary" style={{ marginTop: '10px' }}>
-              Reintentar
-            </button>
-          </div>
-        ) : filteredCitas.length > 0 ? (
-          filteredCitas.map((cita) => (
-            <AppointmentCard
-              key={cita.id}
-              cita={cita}
-              onClick={(c) => setSelectedCitaId(c.id)}
-            />
-          ))
-        ) : (
-          <div className="glass-card" style={{ textAlign: 'center', padding: '36px 20px' }}>
-            <Calendar size={40} color="var(--text-dim)" style={{ marginBottom: '10px' }} />
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', marginBottom: '4px' }}>
-              No hay citas encontradas
-            </h3>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              {searchQuery ? 'Prueba con otra búsqueda.' : 'Agenda citas para ti o para los miembros de tu núcleo familiar.'}
-            </p>
-            <button onClick={() => setIsCreateModalOpen(true)} className="btn-primary" style={{ margin: '0 auto' }}>
-              <PlusCircle size={16} />
-              <span>Agendar Nueva Cita</span>
-            </button>
-          </div>
+        {activeTab === 'documentos' && (
+          <DocumentsVaultView
+            familiares={familiares}
+            onOpenCita={(id) => setSelectedCitaId(id)}
+          />
         )}
       </main>
 
       {/* Modals */}
       <CreateAppointmentModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+        initialDate={createInitialDate}
+        onClose={() => { setIsCreateModalOpen(false); setCreateInitialDate(''); }}
         onSuccess={() => { fetchCitas(); fetchFamiliares(); }}
         onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
       />

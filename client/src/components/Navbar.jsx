@@ -1,119 +1,222 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Calendar, LogOut, PlusCircle, Users } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from './BrandLogo';
+import { CalendarDays, ClipboardList, Users, FolderOpen, Plus, LogOut, Sun, Moon } from 'lucide-react';
 
 const getInitials = (name) => {
   if (!name) return 'U';
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('');
+  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
 };
 
-export const Navbar = ({ onOpenCreateModal, onOpenFamilyManager, onOpenProfile }) => {
-  const { user, logout } = useAuth();
+const NAV_ITEMS = [
+  { id: 'agenda', label: 'Agenda', icon: ClipboardList },
+  { id: 'calendario', label: 'Calendario', icon: CalendarDays },
+  { id: 'familia', label: 'Familia', icon: Users },
+  { id: 'documentos', label: 'Documentos', icon: FolderOpen }
+];
 
-  return (
-    <header className="navbar-header" style={{
+export const Navbar = ({
+  activeTab,
+  onChangeTab,
+  onOpenCreateModal,
+  onOpenProfile,
+  counts = {}
+}) => {
+  const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  const renderAvatar = (size = 34) => (
+    <div style={{
+      width: `${size}px`,
+      height: `${size}px`,
+      borderRadius: '50%',
+      backgroundColor: 'var(--brand)',
+      color: '#F7F5F0',
+      fontWeight: 700,
+      fontSize: size < 34 ? '0.72rem' : '0.8rem',
       display: 'flex',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: '14px 16px',
-      borderBottom: '1px solid var(--border-color)',
-      background: 'rgba(15, 23, 42, 0.92)',
-      position: 'sticky',
-      top: 0,
-      zIndex: 100
+      justifyContent: 'center',
+      overflow: 'hidden',
+      flexShrink: 0,
+      border: '1px solid var(--border)'
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div style={{
-          width: '36px',
-          height: '36px',
-          borderRadius: '10px',
-          background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#fff',
-          boxShadow: 'var(--shadow-glow)'
-        }}>
-          <Calendar size={20} />
-        </div>
+      {user?.avatar_url ? (
+        <img
+          src={user.avatar_url}
+          alt={user.nombre || 'Avatar'}
+          referrerPolicy="no-referrer"
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      ) : (
+        <span>{getInitials(user?.nombre)}</span>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      {/* Sidebar de Escritorio */}
+      <aside className="desktop-sidebar">
         <div>
-          <h1 style={{ fontSize: '1.1rem', fontWeight: 800, background: 'linear-gradient(90deg, #fff, var(--secondary))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            MediSync
-          </h1>
-          <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>& Docs Checklist</p>
+          <div style={{ padding: '4px 6px 22px' }}>
+            <BrandLogo size={36} subtitle="Agenda clínica familiar" />
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCreateModal}
+            className="btn-primary"
+            style={{ width: '100%', marginBottom: '20px', padding: '11px 14px' }}
+          >
+            <Plus size={17} />
+            <span>Nueva cita o examen</span>
+          </button>
+
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }} aria-label="Navegación principal">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const badgeCount = counts[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeTab(item.id)}
+                  className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </span>
+                  {badgeCount !== undefined && badgeCount > 0 && (
+                    <span className="sidebar-count">{badgeCount}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <button
-          onClick={onOpenFamilyManager}
-          className="btn-secondary"
-          style={{ padding: '7px 10px', fontSize: '0.8rem', borderColor: 'var(--border-accent)', background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' }}
-          title="Núcleo Familiar"
-        >
-          <Users size={15} />
-          <span>Familia</span>
-        </button>
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="btn-ghost"
+              style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
+            </button>
 
-        <button
-          onClick={onOpenCreateModal}
-          className="btn-primary"
-          style={{ padding: '7px 12px', fontSize: '0.82rem' }}
-          title="Nueva Cita"
-        >
-          <PlusCircle size={15} />
-          <span>Agendar</span>
-        </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="btn-ghost"
+              style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+              title="Cerrar sesión"
+            >
+              <LogOut size={15} />
+              <span>Salir</span>
+            </button>
+          </div>
 
-        {/* Botón de Avatar / Perfil */}
-        <button
-          onClick={onOpenProfile}
-          title={`Perfil de ${user?.nombre || 'Usuario'}`}
-          aria-label="Abrir perfil"
-          style={{
-            width: '34px',
-            height: '34px',
-            borderRadius: '50%',
-            padding: 0,
-            border: '2px solid var(--border-accent)',
-            background: 'linear-gradient(135deg, var(--primary), var(--accent))',
-            color: '#fff',
-            fontWeight: 800,
-            fontSize: '0.76rem',
-            cursor: 'pointer',
-            overflow: 'hidden',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}
-        >
-          {user?.avatar_url ? (
-            <img
-              src={user.avatar_url}
-              alt={user.nombre || 'Avatar'}
-              referrerPolicy="no-referrer"
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          ) : (
-            <span>{getInitials(user?.nombre)}</span>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border)',
+              backgroundColor: 'var(--bg-canvas)',
+              cursor: 'pointer',
+              textAlign: 'left'
+            }}
+          >
+            {renderAvatar(34)}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.nombre || 'Mi cuenta'}
+              </div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.email || ''}
+              </div>
+            </div>
+          </button>
+        </div>
+      </aside>
 
-        <button
-          onClick={logout}
-          className="btn-secondary"
-          style={{ padding: '7px', borderRadius: '10px' }}
-          title="Cerrar Sesión"
-        >
-          <LogOut size={15} color="var(--text-muted)" />
-        </button>
-      </div>
-    </header>
+      {/* Topbar Móvil limpia */}
+      <header className="mobile-topbar">
+        <BrandLogo size={32} />
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={onOpenCreateModal}
+            className="btn-primary"
+            style={{ padding: '7px 11px', fontSize: '0.8rem' }}
+          >
+            <Plus size={15} />
+            <span>Nueva</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="btn-ghost"
+            style={{ padding: '7px' }}
+            aria-label="Cambiar tema"
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
+            aria-label="Abrir perfil"
+          >
+            {renderAvatar(32)}
+          </button>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="btn-ghost"
+            style={{ padding: '7px' }}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      </header>
+
+      {/* Barra de Navegación Inferior Móvil */}
+      <nav className="mobile-bottombar" aria-label="Navegación móvil">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onChangeTab(item.id)}
+              className={`mobile-tab ${isActive ? 'active' : ''}`}
+            >
+              <Icon size={19} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 };

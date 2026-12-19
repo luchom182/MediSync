@@ -1,12 +1,37 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
+import { useToast } from './ToastContext';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
+  const { showToast } = useToast();
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  // Despertar el backend en Render de forma silenciosa al abrir la app
+  useEffect(() => {
+    api.warmup();
+  }, []);
+
+  // Cierre automático limpio si el JWT vence durante una sesión activa
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (localStorage.getItem('token')) {
+        logout();
+        showToast('Tu sesión venció. Inicia sesión nuevamente.', 'info');
+      }
+    };
+    window.addEventListener('medisync:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('medisync:unauthorized', onUnauthorized);
+  }, [logout, showToast]);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -21,15 +46,14 @@ export const AuthProvider = ({ children }) => {
         } else {
           logout();
         }
-      } catch (err) {
-        console.error('Sesión inválida o expirada:', err);
+      } catch {
         logout();
       } finally {
         setLoading(false);
       }
     };
     checkAuth();
-  }, [token]);
+  }, [token, logout]);
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
@@ -63,12 +87,6 @@ export const AuthProvider = ({ children }) => {
 
   const updateUser = (updatedUser) => {
     setUser((prev) => ({ ...prev, ...updatedUser }));
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
   };
 
   return (

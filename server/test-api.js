@@ -209,18 +209,43 @@ async function runAudit() {
     // Rollover de medianoche 23:30 -> 00:30 del día siguiente
     assert.ok(editCitaRes.body.cita.google_calendar_url.includes('dates=20261220T233000%2F20261221T003000'), 'Debe manejar rollover de medianoche');
 
-    // 9. Toggle Checklist + Subida, Descarga y Seguridad IDOR de PDF médico privado
-    console.log('[9/12] Checklist toggle + subida/descarga privada y protección IDOR de PDF...');
+    // 9. Toggle Checklist + Subida, Descarga, Bóveda, Magic Bytes y Seguridad IDOR de PDF
+    console.log('[9/12] Checklist + magic bytes + Bóveda GET /api/documentos + protección IDOR...');
     const docId = cita.documentos[0].id;
     const toggleRes = await request(port, 'PATCH', `/documentos/${docId}/toggle`, null, tokenA);
     assert.strictEqual(toggleRes.status, 200);
     assert.strictEqual(toggleRes.body.documento.completado, 1);
+
+    // Archivo disfrazado con bytes inválidos debe rechazarse con 400
+    const spoofedPdf = Buffer.from('NOT_A_REAL_PDF_PAYLOAD');
+    const spoofRes = await uploadMultipart(port, `/documentos/${docId}/file`, 'falso.pdf', 'application/pdf', spoofedPdf, tokenA);
+    assert.strictEqual(spoofRes.status, 400, 'Debe rechazar archivos con magic bytes inválidos');
 
     const fakePdf = Buffer.from('%PDF-1.4\n%MediSync QA Test PDF\n%%EOF');
     const uploadRes = await uploadMultipart(port, `/documentos/${docId}/file`, 'orden_medica.pdf', 'application/pdf', fakePdf, tokenA);
     assert.strictEqual(uploadRes.status, 200);
     assert.strictEqual(uploadRes.body.documento.file_name, 'orden_medica.pdf');
     assert.strictEqual(uploadRes.body.documento.file_mime, 'application/pdf');
+
+    // Bóveda GET /api/documentos debe listar el archivo adjunto
+    const vaultRes = await request(port, 'GET', '/documentos', null, tokenA);
+    assert.strictEqual(vaultRes.status, 200);
+    assert.strictEqual(vaultRes.body.count, 1);
+    assert.strictEqual(vaultRes.body.documentos[0].file_name, 'orden_medica.pdf');
+
+    // Crear examen en estado "Por agendar" sin fecha ni hora
+    const porAgendarRes = await request(port, 'POST', '/citas', {
+      familiar_id: carmenzaId,
+      tipo: 'Examen',
+      estado: 'Por agendar',
+      titulo: 'Resonancia Magnética de Columna',
+      especialidad: 'Imágenes Diagnósticas',
+      notas: 'Pendiente autorización SURA'
+    }, tokenA);
+    assert.strictEqual(porAgendarRes.status, 201);
+    assert.strictEqual(porAgendarRes.body.cita.estado, 'Por agendar');
+    assert.strictEqual(porAgendarRes.body.cita.tipo, 'Examen');
+    assert.strictEqual(porAgendarRes.body.cita.google_calendar_url, null);
 
     // Usuario A puede obtener acceso al archivo
     const fileUrlRes = await request(port, 'GET', `/documentos/${docId}/file`, null, tokenA);

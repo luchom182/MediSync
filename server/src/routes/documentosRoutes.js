@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const router = express.Router();
 const {
+  getAllDocumentos,
   toggleDocumento,
   uploadDocumentoFile,
   getDocumentoFileUrl,
@@ -30,6 +31,7 @@ const upload = multer({
 
 router.use(verifyToken);
 
+router.get('/', getAllDocumentos);
 router.patch('/:id/toggle', toggleDocumento);
 router.post('/:id/file', upload.single('file'), uploadDocumentoFile);
 router.get('/:id/file', getDocumentoFileUrl);

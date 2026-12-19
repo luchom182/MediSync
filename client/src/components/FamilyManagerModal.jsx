@@ -2,21 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { X, Users, UserPlus, Trash2, Pencil, Check } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
-const COLOR_PALETTE = [
-  { hex: '#ec4899', label: 'Rosa' },
-  { hex: '#6366f1', label: 'Índigo' },
-  { hex: '#10b981', label: 'Esmeralda' },
-  { hex: '#f59e0b', label: 'Ámbar' },
-  { hex: '#06b6d4', label: 'Cian' },
-  { hex: '#8b5cf6', label: 'Violeta' }
-];
+import { EDITORIAL_FAMILY_COLORS } from '../utils/dateUtils';
 
 const EMPTY_FORM = {
   nombre: '',
   parentesco: 'Madre',
   documento_identidad: '',
-  color_tag: '#ec4899'
+  color_tag: EDITORIAL_FAMILY_COLORS[0].hex
 };
 
 export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
@@ -54,10 +46,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
   if (!isOpen) return null;
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleStartEdit = (fam) => {
@@ -67,7 +56,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
       nombre: fam.nombre || '',
       parentesco: fam.parentesco || 'Otro',
       documento_identidad: fam.documento_identidad || '',
-      color_tag: fam.color_tag || '#6366f1'
+      color_tag: fam.color_tag || EDITORIAL_FAMILY_COLORS[0].hex
     });
   };
 
@@ -106,7 +95,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
           showToast('Miembro familiar agregado.', 'success');
           setFormData({
             ...EMPTY_FORM,
-            color_tag: COLOR_PALETTE[(familiares.length + 1) % COLOR_PALETTE.length].hex
+            color_tag: EDITORIAL_FAMILY_COLORS[(familiares.length + 1) % EDITORIAL_FAMILY_COLORS.length].hex
           });
           fetchFamiliares();
           onUpdate();
@@ -129,9 +118,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
 
     try {
       await api.delete(`/familiares/${fam.id}`);
-      if (editingId === fam.id) {
-        handleCancelEdit();
-      }
+      if (editingId === fam.id) handleCancelEdit();
       showToast(`${fam.nombre} fue eliminado del núcleo familiar.`, 'info');
       fetchFamiliares();
       onUpdate(fam.id);
@@ -143,34 +130,35 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Users size={22} color="var(--primary)" />
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff' }}>Núcleo Familiar</h2>
+            <Users size={20} color="var(--brand)" />
+            <h2 className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+              Núcleo familiar
+            </h2>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-            <X size={20} />
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }}>
+            <X size={19} />
           </button>
         </div>
 
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
-          Administra las personas a tu cargo (madre, cónyuge, hijos) para agendar sus citas médicas y llevar su checklist de documentos.
+        <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginBottom: '16px' }}>
+          Agrega o edita a las personas a tu cargo para llevar su agenda médica y documentos en orden.
         </p>
 
         {error && (
-          <div style={{ padding: '10px 14px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 'var(--radius-md)', color: '#f87171', fontSize: '0.85rem', marginBottom: '14px' }}>
+          <div style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
             {error}
           </div>
         )}
 
-        {/* Lista de Miembros Actuales */}
-        <div style={{ marginBottom: '20px' }}>
-          <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
-            Miembros Registrados ({familiares.length})
+        <div style={{ marginBottom: '18px' }}>
+          <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: '10px' }}>
+            Integrantes registrados ({familiares.length})
           </h4>
 
           {loading ? (
-            <div className="skeleton" style={{ height: '60px' }} />
+            <div className="skeleton" style={{ height: '58px' }} />
           ) : familiares.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {familiares.map((fam) => (
@@ -180,76 +168,55 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '10px 14px',
-                    background: editingId === fam.id ? 'rgba(99, 102, 241, 0.12)' : 'rgba(15, 23, 42, 0.6)',
-                    border: editingId === fam.id ? '1px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--border-color)',
-                    borderLeft: `4px solid ${fam.color_tag || 'var(--primary)'}`,
-                    borderRadius: 'var(--radius-md)'
+                    padding: '10px 12px',
+                    backgroundColor: editingId === fam.id ? 'var(--brand-soft)' : 'var(--bg-canvas)',
+                    border: '1px solid var(--border)',
+                    borderLeft: `4px solid ${fam.color_tag || 'var(--brand)'}`,
+                    borderRadius: 'var(--radius-sm)'
                   }}
                 >
                   <div>
-                    <h5 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>
-                      {fam.nombre}
-                    </h5>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      <span style={{ background: `${fam.color_tag}25`, color: fam.color_tag, padding: '2px 8px', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                        {fam.parentesco}
-                      </span>
-                      {fam.documento_identidad && <span>Doc: {fam.documento_identidad}</span>}
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{fam.nombre}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      <span className="pill pill-tipo">{fam.parentesco}</span>
+                      {fam.documento_identidad && <span className="tabular-nums">Doc. {fam.documento_identidad}</span>}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(fam)}
-                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
-                      title="Editar miembro"
-                    >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                    <button type="button" onClick={() => handleStartEdit(fam)} className="btn-ghost" style={{ padding: '6px' }} title="Editar">
                       <Pencil size={15} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(fam)}
-                      style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '6px' }}
-                      title="Eliminar miembro"
-                    >
-                      <Trash2 size={16} />
+                    <button type="button" onClick={() => handleDelete(fam)} className="btn-ghost" style={{ padding: '6px' }} title="Eliminar">
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-dim)', fontStyle: 'italic', textAlign: 'center', padding: '12px' }}>
-              Aún no has registrado familiares. Agrega a tu madre, esposo o hijos a continuación.
+            <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', textAlign: 'center', padding: '12px' }}>
+              Aún no has registrado familiares.
             </p>
           )}
         </div>
 
-        {/* Formulario para Agregar o Editar Miembro */}
-        <form onSubmit={handleSubmit} style={{ background: 'rgba(30, 41, 59, 0.5)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {editingId ? <Pencil size={15} color="var(--secondary)" /> : <UserPlus size={16} color="var(--primary)" />}
-              <span>{editingId ? 'Editar Familiar' : 'Agregar Nuevo Familiar'}</span>
+        <form onSubmit={handleSubmit} style={{ backgroundColor: 'var(--bg-canvas)', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h4 style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {editingId ? <Pencil size={14} color="var(--brand)" /> : <UserPlus size={15} color="var(--brand)" />}
+              <span>{editingId ? 'Editar familiar' : 'Agregar nuevo familiar'}</span>
             </h4>
             {editingId && (
-              <button
-                type="button"
-                onClick={handleCancelEdit}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.78rem', cursor: 'pointer' }}
-              >
-                Cancelar edición
+              <button type="button" onClick={handleCancelEdit} className="btn-ghost" style={{ padding: '2px 6px', fontSize: '0.76rem' }}>
+                Cancelar
               </button>
             )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div>
-              <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                Nombre Completo *
-              </label>
+              <label className="field-label">Nombre completo *</label>
               <input
                 type="text"
                 name="nombre"
@@ -263,9 +230,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                  Parentesco *
-                </label>
+                <label className="field-label">Parentesco *</label>
                 <select name="parentesco" value={formData.parentesco} onChange={handleChange} className="input-field">
                   <option value="Madre">Madre</option>
                   <option value="Padre">Padre</option>
@@ -273,32 +238,26 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
                   <option value="Hijo/a">Hijo / Hija</option>
                   <option value="Hermano/a">Hermano / Hermana</option>
                   <option value="Abuelo/a">Abuelo / Abuela</option>
-                  <option value="Otro">Otro Familiar</option>
+                  <option value="Otro">Otro familiar</option>
                 </select>
               </div>
-
               <div>
-                <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                  Cédula / DNI (Opcional)
-                </label>
+                <label className="field-label">Documento (opcional)</label>
                 <input
                   type="text"
                   name="documento_identidad"
-                  placeholder="Número de doc."
+                  placeholder="Cédula o TI"
                   value={formData.documento_identidad}
                   onChange={handleChange}
-                  className="input-field"
+                  className="input-field tabular-nums"
                 />
               </div>
             </div>
 
-            {/* Selector de Color Distintivo */}
             <div>
-              <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                Color de Etiqueta
-              </label>
+              <label className="field-label">Color identificador</label>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                {COLOR_PALETTE.map((c) => {
+                {EDITORIAL_FAMILY_COLORS.map((c) => {
                   const selected = formData.color_tag === c.hex;
                   return (
                     <button
@@ -311,9 +270,8 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
                         width: '28px',
                         height: '28px',
                         borderRadius: '50%',
-                        background: c.hex,
-                        border: selected ? '2px solid #ffffff' : '2px solid transparent',
-                        boxShadow: selected ? `0 0 0 2px ${c.hex}` : 'none',
+                        backgroundColor: c.hex,
+                        border: selected ? '2px solid var(--ink-primary)' : '2px solid transparent',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -329,8 +287,8 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
               </div>
             </div>
 
-            <button type="submit" disabled={submitting || !formData.nombre.trim()} className="btn-primary" style={{ marginTop: '6px', padding: '10px' }}>
-              {submitting ? 'Guardando...' : editingId ? 'Actualizar Familiar' : 'Guardar Familiar'}
+            <button type="submit" disabled={submitting || !formData.nombre.trim()} className="btn-primary" style={{ marginTop: '4px' }}>
+              {submitting ? 'Guardando...' : editingId ? 'Actualizar familiar' : 'Guardar familiar'}
             </button>
           </div>
         </form>

@@ -9,6 +9,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
  * manejando correctamente cambios de día/mes/año sin desplazar por zona horaria.
  */
 const buildLocalCalendarInterval = (fecha, hora, durationMinutes = 60) => {
+  if (!fecha || !hora) return null;
   const [yearStr, monthStr, dayStr] = String(fecha).split('-');
   const [hourStr, minuteStr] = String(hora).split(':');
 

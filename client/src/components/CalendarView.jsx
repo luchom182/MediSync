@@ -1,0 +1,168 @@
+import React, { useState, useMemo } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Calendar } from 'lucide-react';
+import { AppointmentCard } from './AppointmentCard';
+
+const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const MONTH_NAMES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+const toYmd = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
+  const today = useMemo(() => new Date(), []);
+  const todayKey = toYmd(today);
+
+  const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [selectedDate, setSelectedDate] = useState(todayKey);
+
+  // Agrupar citas por fecha YYYY-MM-DD
+  const citasByDate = useMemo(() => {
+    const map = {};
+    for (const c of citas) {
+      if (!c.fecha) continue;
+      if (!map[c.fecha]) map[c.fecha] = [];
+      map[c.fecha].push(c);
+    }
+    return map;
+  }, [citas]);
+
+  const calendarDays = useMemo(() => {
+    const year = cursor.getFullYear();
+    const month = cursor.getMonth();
+    const firstDay = new Date(year, month, 1);
+    // Lunes = 0 ... Domingo = 6
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const startDate = new Date(year, month, 1 - startOffset);
+
+    const days = [];
+    for (let i = 0; i < 42; i += 1) {
+      const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+      days.push({
+        date: d,
+        key: toYmd(d),
+        inMonth: d.getMonth() === month
+      });
+    }
+    return days;
+  }, [cursor]);
+
+  const selectedDayCitas = citasByDate[selectedDate] || [];
+
+  const goPrevMonth = () => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1));
+  const goNextMonth = () => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1));
+  const goToday = () => {
+    setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedDate(todayKey);
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Calendario</h1>
+          <p className="page-subtitle">Visualiza por día las citas y exámenes de toda tu familia.</p>
+        </div>
+
+        <button type="button" onClick={goToday} className="btn-secondary">
+          Ir a hoy
+        </button>
+      </div>
+
+      <div className="surface-card" style={{ padding: '18px', marginBottom: '20px' }}>
+        {/* Encabezado mes */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+          <button type="button" onClick={goPrevMonth} className="btn-ghost" aria-label="Mes anterior">
+            <ChevronLeft size={18} />
+          </button>
+
+          <h2 className="font-serif" style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+            {MONTH_NAMES[cursor.getMonth()]} {cursor.getFullYear()}
+          </h2>
+
+          <button type="button" onClick={goNextMonth} className="btn-ghost" aria-label="Mes siguiente">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+
+        {/* Días de la semana */}
+        <div className="cal-grid" style={{ marginBottom: '4px' }}>
+          {WEEKDAYS.map((wd) => (
+            <div key={wd} className="cal-weekday">{wd}</div>
+          ))}
+        </div>
+
+        {/* Celdas del mes */}
+        <div className="cal-grid">
+          {calendarDays.map((cell) => {
+            const dayCitas = citasByDate[cell.key] || [];
+            const isToday = cell.key === todayKey;
+            const isSelected = cell.key === selectedDate;
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() => setSelectedDate(cell.key)}
+                className={`cal-cell ${!cell.inMonth ? 'is-outside' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}`}
+              >
+                <span>{cell.date.getDate()}</span>
+                {dayCitas.length > 0 && (
+                  <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '34px' }}>
+                    {dayCitas.slice(0, 4).map((c) => (
+                      <span
+                        key={c.id}
+                        style={{
+                          width: '6px',
+                          height: '6px',
+                          borderRadius: '50%',
+                          backgroundColor: isSelected ? '#F7F5F0' : (c.familiar_color || 'var(--brand)')
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Lista del día seleccionado */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '10px', flexWrap: 'wrap' }}>
+        <h3 className="font-serif" style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+          Citas del {selectedDate}
+        </h3>
+        <button
+          type="button"
+          onClick={() => onCreateForDate(selectedDate)}
+          className="btn-secondary"
+          style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+        >
+          <Plus size={15} />
+          <span>Agendar en este día</span>
+        </button>
+      </div>
+
+      {selectedDayCitas.length > 0 ? (
+        <div className="cards-grid">
+          {selectedDayCitas.map((cita) => (
+            <AppointmentCard key={cita.id} cita={cita} onClick={onSelectCita} />
+          ))}
+        </div>
+      ) : (
+        <div className="surface-card" style={{ padding: '28px 20px', textAlign: 'center' }}>
+          <Calendar size={26} color="var(--ink-muted)" style={{ marginBottom: '8px' }} />
+          <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
+            No hay citas registradas para esta fecha.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};

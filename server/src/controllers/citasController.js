@@ -4,12 +4,14 @@ const { deleteMedicalFile } = require('../services/storageService');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
+const VALID_ESTADOS = ['Por agendar', 'Pendiente', 'Completada', 'Cancelada'];
+const VALID_TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
 
 // Obtener todas las citas del usuario con información del familiar asociado y resumen de documentos
 const getCitas = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { estado, especialidad, familiar_id } = req.query;
+    const { estado, tipo, especialidad, familiar_id } = req.query;
 
     let sql = `
       SELECT 
@@ -18,7 +20,8 @@ const getCitas = async (req, res, next) => {
         f.parentesco AS familiar_parentesco,
         f.color_tag AS familiar_color,
         COUNT(d.id) AS total_documentos,
-        COALESCE(SUM(CASE WHEN d.completado = 1 THEN 1 ELSE 0 END), 0) AS documentos_completados
+        COALESCE(SUM(CASE WHEN d.completado = 1 THEN 1 ELSE 0 END), 0) AS documentos_completados,
+        COALESCE(SUM(CASE WHEN d.file_path IS NOT NULL THEN 1 ELSE 0 END), 0) AS archivos_adjuntos
       FROM citas c
       LEFT JOIN familiares f ON c.familiar_id = f.id
       LEFT JOIN documentos d ON c.id = d.cita_id
@@ -30,6 +33,11 @@ const getCitas = async (req, res, next) => {
     if (estado) {
       sql += ' AND c.estado = ?';
       params.push(estado);
+    }
+
+    if (tipo) {
+      sql += ' AND c.tipo = ?';
+      params.push(tipo);
     }
 
     if (especialidad) {
@@ -46,14 +54,22 @@ const getCitas = async (req, res, next) => {
       }
     }
 
-    sql += ' GROUP BY c.id, f.id ORDER BY c.fecha ASC, c.hora ASC';
+    sql += `
+      GROUP BY c.id, f.id
+      ORDER BY
+        CASE WHEN c.fecha = '' OR c.fecha IS NULL THEN 1 ELSE 0 END ASC,
+        c.fecha ASC,
+        c.hora ASC
+    `;
 
     const rawCitas = await query(sql, params);
 
     const citas = rawCitas.map(c => ({
       ...c,
+      tipo: c.tipo || 'Consulta',
       total_documentos: Number(c.total_documentos) || 0,
       documentos_completados: Number(c.documentos_completados) || 0,
+      archivos_adjuntos: Number(c.archivos_adjuntos) || 0,
       google_calendar_url: generateGoogleCalendarUrl(c)
     }));
 
@@ -95,6 +111,7 @@ const getCitaById = async (req, res, next) => {
       success: true,
       cita: {
         ...cita,
+        tipo: cita.tipo || 'Consulta',
         google_calendar_url: generateGoogleCalendarUrl(cita),
         documentos
       }
@@ -104,11 +121,40 @@ const getCitaById = async (req, res, next) => {
   }
 };
 
-// Crear nueva cita asociando opcionalmente a un miembro del núcleo familiar
+// Crear nueva cita (soporta tipo y estado 'Por agendar' con fecha/hora opcionales)
 const createCita = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, notas, documentos, googleAccessToken } = req.body;
+    const {
+      familiar_id,
+      tipo,
+      titulo,
+      especialidad,
+      doctor,
+      fecha,
+      hora,
+      lugar,
+      estado,
+      notas,
+      documentos,
+      googleAccessToken
+    } = req.body;
+
+    const cleanTipo = typeof tipo === 'string' && tipo.trim() ? tipo.trim() : 'Consulta';
+    if (!VALID_TIPOS.includes(cleanTipo)) {
+      return res.status(400).json({
+        success: false,
+        error: `Tipo inválido. Debe ser uno de: ${VALID_TIPOS.join(', ')}.`
+      });
+    }
+
+    const cleanEstado = typeof estado === 'string' && estado.trim() ? estado.trim() : 'Pendiente';
+    if (!VALID_ESTADOS.includes(cleanEstado)) {
+      return res.status(400).json({
+        success: false,
+        error: `Estado inválido. Debe ser uno de: ${VALID_ESTADOS.join(', ')}.`
+      });
+    }
 
     const cleanTitulo = typeof titulo === 'string' ? titulo.trim() : '';
     const cleanEspecialidad = typeof especialidad === 'string' ? especialidad.trim() : '';
@@ -117,18 +163,28 @@ const createCita = async (req, res, next) => {
     const cleanFecha = typeof fecha === 'string' ? fecha.trim() : '';
     const cleanHora = typeof hora === 'string' ? hora.trim() : '';
 
-    if (!cleanTitulo || !cleanEspecialidad || !cleanDoctor || !cleanFecha || !cleanHora || !cleanLugar) {
+    if (!cleanTitulo || !cleanEspecialidad) {
       return res.status(400).json({
         success: false,
-        error: 'Los campos (titulo, especialidad, doctor, fecha, hora, lugar) son obligatorios.'
+        error: 'El título y la especialidad son obligatorios.'
       });
     }
 
-    if (!DATE_REGEX.test(cleanFecha) || !TIME_REGEX.test(cleanHora)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Formato de fecha (YYYY-MM-DD) u hora (HH:mm) inválido.'
-      });
+    // Si NO está en 'Por agendar', exigir fecha, hora y lugar
+    if (cleanEstado !== 'Por agendar') {
+      if (!cleanFecha || !cleanHora || !cleanLugar) {
+        return res.status(400).json({
+          success: false,
+          error: 'Para una cita programada, fecha, hora y lugar son obligatorios.'
+        });
+      }
+    }
+
+    if (cleanFecha && !DATE_REGEX.test(cleanFecha)) {
+      return res.status(400).json({ success: false, error: 'Formato de fecha inválido (YYYY-MM-DD).' });
+    }
+    if (cleanHora && !TIME_REGEX.test(cleanHora)) {
+      return res.status(400).json({ success: false, error: 'Formato de hora inválido (HH:mm).' });
     }
 
     // Verificar pertenencia del familiar si fue especificado
@@ -144,14 +200,13 @@ const createCita = async (req, res, next) => {
       validFamiliar = fam;
     }
 
-    // Si se proporciona un Access Token de Google, intentar sincronización directa con Calendar API
     let google_calendar_event_id = null;
-    if (googleAccessToken) {
+    if (googleAccessToken && cleanFecha && cleanHora) {
       google_calendar_event_id = await syncToGoogleCalendarAPI(
         {
           titulo: cleanTitulo,
           especialidad: cleanEspecialidad,
-          doctor: cleanDoctor,
+          doctor: cleanDoctor || 'Especialista asignado',
           fecha: cleanFecha,
           hora: cleanHora,
           lugar: cleanLugar,
@@ -164,20 +219,39 @@ const createCita = async (req, res, next) => {
     }
 
     const result = await run(
-      `INSERT INTO citas (user_id, familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas, google_calendar_event_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pendiente', ?, ?)`,
-      [userId, validFamiliar ? validFamiliar.id : null, cleanTitulo, cleanEspecialidad, cleanDoctor, cleanFecha, cleanHora, cleanLugar, notas ? String(notas).trim() : '', google_calendar_event_id]
+      `INSERT INTO citas (user_id, familiar_id, tipo, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas, google_calendar_event_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        validFamiliar ? validFamiliar.id : null,
+        cleanTipo,
+        cleanTitulo,
+        cleanEspecialidad,
+        cleanDoctor,
+        cleanFecha,
+        cleanHora,
+        cleanLugar,
+        cleanEstado,
+        notas ? String(notas).trim() : '',
+        google_calendar_event_id
+      ]
     );
 
     const citaId = result.lastID;
 
-    // Generar documentos predeterminados si no se enviaron explícitamente
-    const defaultDocs = [
-      { nombre: 'Documento de Identificación (DNI/Cédula)', categoria: 'Identificación' },
-      { nombre: 'Orden Médica o Remisión', categoria: 'Orden Médica' },
-      { nombre: 'Exámenes o Laboratorios Previos', categoria: 'Examen' },
-      { nombre: 'Carnet de Seguro/EPS', categoria: 'Requisito' }
-    ];
+    // Generar checklist predeterminado según tipo de cita
+    const defaultDocs = cleanTipo === 'Examen'
+      ? [
+          { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
+          { nombre: 'Orden Médica / Autorización EPS', categoria: 'Orden Médica' },
+          { nombre: 'Resultados del Examen', categoria: 'Resultado' }
+        ]
+      : [
+          { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
+          { nombre: 'Orden Médica o Remisión', categoria: 'Orden Médica' },
+          { nombre: 'Exámenes o Laboratorios Previos', categoria: 'Examen' },
+          { nombre: 'Historia Clínica / Resumen', categoria: 'Historia Clínica' }
+        ];
 
     const docsToInsert = Array.isArray(documentos) && documentos.length > 0 ? documentos : defaultDocs;
 
@@ -197,9 +271,10 @@ const createCita = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: 'Cita creada exitosamente con lista de chequeo.',
+      message: 'Registro creado exitosamente con lista de chequeo.',
       cita: {
         ...createdCita,
+        tipo: createdCita.tipo || 'Consulta',
         google_calendar_url: generateGoogleCalendarUrl(createdCita),
         documentos: createdDocs
       }
@@ -220,14 +295,18 @@ const updateCita = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
 
-    const { familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas } = req.body;
+    const { familiar_id, tipo, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas } = req.body;
 
     const newEstado = estado !== undefined ? estado : existingCita.estado;
-    if (!['Pendiente', 'Completada', 'Cancelada'].includes(newEstado)) {
+    if (!VALID_ESTADOS.includes(newEstado)) {
       return res.status(400).json({ success: false, error: 'Estado de cita inválido.' });
     }
 
-    // Validar y permitir actualizar familiar_id (incluyendo null para devolverla al titular)
+    const nextTipo = tipo !== undefined ? String(tipo).trim() : (existingCita.tipo || 'Consulta');
+    if (!VALID_TIPOS.includes(nextTipo)) {
+      return res.status(400).json({ success: false, error: 'Tipo de cita inválido.' });
+    }
+
     let nextFamiliarId = existingCita.familiar_id;
     if (Object.prototype.hasOwnProperty.call(req.body, 'familiar_id')) {
       if (familiar_id === null || familiar_id === '') {
@@ -246,29 +325,37 @@ const updateCita = async (req, res, next) => {
 
     const nextTitulo = titulo !== undefined ? String(titulo).trim() : existingCita.titulo;
     const nextEspecialidad = especialidad !== undefined ? String(especialidad).trim() : existingCita.especialidad;
-    const nextDoctor = doctor !== undefined ? String(doctor).trim() : existingCita.doctor;
-    const nextFecha = fecha !== undefined ? String(fecha).trim() : existingCita.fecha;
-    const nextHora = hora !== undefined ? String(hora).trim() : existingCita.hora;
-    const nextLugar = lugar !== undefined ? String(lugar).trim() : existingCita.lugar;
-    const nextNotas = notas !== undefined ? String(notas).trim() : existingCita.notas;
+    const nextDoctor = doctor !== undefined ? String(doctor).trim() : (existingCita.doctor || '');
+    const nextFecha = fecha !== undefined ? String(fecha).trim() : (existingCita.fecha || '');
+    const nextHora = hora !== undefined ? String(hora).trim() : (existingCita.hora || '');
+    const nextLugar = lugar !== undefined ? String(lugar).trim() : (existingCita.lugar || '');
+    const nextNotas = notas !== undefined ? String(notas).trim() : (existingCita.notas || '');
 
-    if (!nextTitulo || !nextEspecialidad || !nextDoctor || !nextFecha || !nextHora || !nextLugar) {
+    if (!nextTitulo || !nextEspecialidad) {
       return res.status(400).json({
         success: false,
-        error: 'Los campos obligatorios de la cita no pueden quedar vacíos.'
+        error: 'El título y la especialidad no pueden quedar vacíos.'
       });
     }
 
-    if (!DATE_REGEX.test(nextFecha) || !TIME_REGEX.test(nextHora)) {
+    if (newEstado !== 'Por agendar' && (!nextFecha || !nextHora || !nextLugar)) {
       return res.status(400).json({
         success: false,
-        error: 'Formato de fecha (YYYY-MM-DD) u hora (HH:mm) inválido.'
+        error: 'Fecha, hora y lugar son obligatorios cuando la cita no está "Por agendar".'
       });
+    }
+
+    if (nextFecha && !DATE_REGEX.test(nextFecha)) {
+      return res.status(400).json({ success: false, error: 'Formato de fecha inválido (YYYY-MM-DD).' });
+    }
+    if (nextHora && !TIME_REGEX.test(nextHora)) {
+      return res.status(400).json({ success: false, error: 'Formato de hora inválido (HH:mm).' });
     }
 
     await run(
       `UPDATE citas SET
         familiar_id = ?,
+        tipo = ?,
         titulo = ?,
         especialidad = ?,
         doctor = ?,
@@ -278,7 +365,7 @@ const updateCita = async (req, res, next) => {
         estado = ?,
         notas = ?
        WHERE id = ? AND user_id = ?`,
-      [nextFamiliarId, nextTitulo, nextEspecialidad, nextDoctor, nextFecha, nextHora, nextLugar, newEstado, nextNotas, citaId, userId]
+      [nextFamiliarId, nextTipo, nextTitulo, nextEspecialidad, nextDoctor, nextFecha, nextHora, nextLugar, newEstado, nextNotas, citaId, userId]
     );
 
     const updatedCita = await get(
@@ -286,13 +373,14 @@ const updateCita = async (req, res, next) => {
        FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
       [citaId]
     );
-    const documentos = await query('SELECT * FROM documentos WHERE cita_id = ?', [citaId]);
+    const documentos = await query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId]);
 
     res.json({
       success: true,
       message: 'Cita actualizada correctamente.',
       cita: {
         ...updatedCita,
+        tipo: updatedCita.tipo || 'Consulta',
         google_calendar_url: generateGoogleCalendarUrl(updatedCita),
         documentos
       }
@@ -313,7 +401,6 @@ const deleteCita = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
 
-    // Limpiar archivos adjuntos en Storage antes de eliminar la cita
     const docsWithFiles = await query('SELECT file_path FROM documentos WHERE cita_id = ? AND file_path IS NOT NULL', [citaId]);
     for (const d of docsWithFiles) {
       await deleteMedicalFile(d.file_path);

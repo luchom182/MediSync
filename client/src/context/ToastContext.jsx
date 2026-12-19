@@ -1,18 +1,27 @@
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
-import { CheckCircle2, AlertCircle, Info, X, AlertTriangle } from 'lucide-react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import { CheckCircle2, AlertCircle, Info, X, AlertTriangle, Loader2 } from 'lucide-react';
 
 const ToastContext = createContext();
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const [confirmState, setConfirmState] = useState(null);
+  const [isServerWaking, setIsServerWaking] = useState(false);
   const confirmResolverRef = useRef(null);
+
+  useEffect(() => {
+    const handleWaking = (e) => {
+      setIsServerWaking(Boolean(e.detail?.active));
+    };
+    window.addEventListener('medisync:waking', handleWaking);
+    return () => window.removeEventListener('medisync:waking', handleWaking);
+  }, []);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = useCallback((message, type = 'info', duration = 3500) => {
+  const showToast = useCallback((message, type = 'info', duration = 3600) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, message, type }]);
     if (duration > 0) {
@@ -41,18 +50,26 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={{ showToast, confirm }}>
       {children}
 
+      {/* Aviso amable si el servidor gratuito en Render tarda unos segundos en despertar */}
+      {isServerWaking && (
+        <div className="waking-banner" role="status">
+          <Loader2 size={15} className="spin" />
+          <span>Conectando con el servidor seguro de MediSync...</span>
+        </div>
+      )}
+
       {/* Contenedor de Toasts */}
       <div className="toast-container" role="status" aria-live="polite">
         {toasts.map((toast) => (
-          <div key={toast.id} className={`toast-item toast-${toast.type}`}>
-            {toast.type === 'success' && <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0 }} />}
-            {toast.type === 'error' && <AlertCircle size={18} color="#f87171" style={{ flexShrink: 0 }} />}
-            {toast.type === 'info' && <Info size={18} color="#38bdf8" style={{ flexShrink: 0 }} />}
-            <span style={{ flex: 1, fontSize: '0.86rem', fontWeight: 600 }}>{toast.message}</span>
+          <div key={toast.id} className="toast-item">
+            {toast.type === 'success' && <CheckCircle2 size={17} color="#52be96" style={{ flexShrink: 0 }} />}
+            {toast.type === 'error' && <AlertCircle size={17} color="#f08080" style={{ flexShrink: 0 }} />}
+            {toast.type === 'info' && <Info size={17} color="#e5b687" style={{ flexShrink: 0 }} />}
+            <span style={{ flex: 1, fontSize: '0.84rem', fontWeight: 500 }}>{toast.message}</span>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '2px', display: 'flex' }}
+              style={{ background: 'none', border: 'none', color: 'inherit', opacity: 0.7, cursor: 'pointer', padding: '2px', display: 'flex' }}
               aria-label="Cerrar notificación"
             >
               <X size={15} />
@@ -61,29 +78,29 @@ export const ToastProvider = ({ children }) => {
         ))}
       </div>
 
-      {/* Modal de Confirmación estilizado (reemplaza window.confirm) */}
+      {/* Modal de Confirmación Editorial */}
       {confirmState && (
         <div className="modal-overlay" style={{ zIndex: 2000 }} onClick={() => handleConfirmChoice(false)}>
-          <div className="modal-content" style={{ maxWidth: '380px' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+          <div className="modal-content" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
               <div style={{
-                width: '36px',
-                height: '36px',
+                width: '38px',
+                height: '38px',
                 borderRadius: '10px',
-                background: confirmState.danger ? 'rgba(239, 68, 68, 0.15)' : 'rgba(13, 148, 136, 0.15)',
+                background: confirmState.danger ? 'var(--status-cancelled-bg)' : 'var(--brand-soft)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0
               }}>
-                <AlertTriangle size={20} color={confirmState.danger ? '#f87171' : 'var(--primary)'} />
+                <AlertTriangle size={19} color={confirmState.danger ? 'var(--status-cancelled)' : 'var(--brand)'} />
               </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>
+              <h3 className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
                 {confirmState.title}
               </h3>
             </div>
 
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: 1.55 }}>
               {confirmState.message}
             </p>
 
@@ -92,7 +109,7 @@ export const ToastProvider = ({ children }) => {
                 type="button"
                 onClick={() => handleConfirmChoice(false)}
                 className="btn-secondary"
-                style={{ flex: 1, justifyContent: 'center' }}
+                style={{ flex: 1 }}
               >
                 {confirmState.cancelText}
               </button>
@@ -100,7 +117,7 @@ export const ToastProvider = ({ children }) => {
                 type="button"
                 onClick={() => handleConfirmChoice(true)}
                 className={confirmState.danger ? 'btn-danger' : 'btn-primary'}
-                style={{ flex: 1, justifyContent: 'center' }}
+                style={{ flex: 1 }}
               >
                 {confirmState.confirmText}
               </button>

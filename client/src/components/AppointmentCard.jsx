@@ -1,23 +1,27 @@
 import React from 'react';
-import { Calendar, Clock, MapPin, UserCheck, FileCheck, CalendarPlus, User, AlertTriangle } from 'lucide-react';
-import { getAppointmentUrgency } from '../utils/dateUtils';
+import { MapPin, Stethoscope, FileCheck2, CalendarPlus, Paperclip, AlertTriangle, Clock } from 'lucide-react';
+import { getAppointmentUrgency, formatDateParts, formatHourShort } from '../utils/dateUtils';
+
+const getStatusClass = (estado) => {
+  switch (estado) {
+    case 'Completada': return 'pill-completada';
+    case 'Cancelada': return 'pill-cancelada';
+    case 'Por agendar': return 'pill-por-agendar';
+    default: return 'pill-pendiente';
+  }
+};
 
 export const AppointmentCard = ({ cita, onClick }) => {
   const totalDocs = Number(cita.total_documentos) || 0;
   const completedDocs = Number(cita.documentos_completados) || 0;
+  const attachedFiles = Number(cita.archivos_adjuntos) || 0;
   const missingDocs = Math.max(0, totalDocs - completedDocs);
-  const progressPercentage = totalDocs > 0 ? Math.round((completedDocs / totalDocs) * 100) : 0;
+  const progressPct = totalDocs > 0 ? Math.round((completedDocs / totalDocs) * 100) : 0;
 
   const urgency = getAppointmentUrgency(cita);
+  const dateParts = formatDateParts(cita.fecha);
   const needsUrgentDocs = urgency && urgency.daysDiff >= 0 && urgency.daysDiff <= 3 && missingDocs > 0;
-
-  const getBadgeClass = (estado) => {
-    switch (estado) {
-      case 'Completada': return 'badge-completada';
-      case 'Cancelada': return 'badge-cancelada';
-      default: return 'badge-pendiente';
-    }
-  };
+  const patientColor = cita.familiar_color || 'var(--brand)';
 
   const handleOpenGoogleCalendar = (e) => {
     e.stopPropagation();
@@ -27,172 +31,155 @@ export const AppointmentCard = ({ cita, onClick }) => {
   };
 
   return (
-    <div
-      className="glass-card"
+    <article
+      className={`pass-card ${urgency?.type === 'today' ? 'is-today' : ''}`}
       onClick={() => onClick(cita)}
-      style={{
-        cursor: 'pointer',
-        marginBottom: '14px',
-        position: 'relative',
-        borderColor: urgency?.type === 'today' ? 'rgba(239, 68, 68, 0.45)' : undefined
-      }}
     >
-      {/* Fila superior: Badge de Paciente + Badge de Proximidad */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        {cita.familiar_nombre ? (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '3px 10px',
-              borderRadius: 'var(--radius-full)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              background: `${cita.familiar_color || '#6366f1'}20`,
-              color: cita.familiar_color || '#818cf8',
-              border: `1px solid ${cita.familiar_color || '#6366f1'}40`
-            }}
-          >
-            <User size={13} />
-            <span>{cita.familiar_nombre} ({cita.familiar_parentesco})</span>
-          </span>
+      {/* Talón izquierdo: Fecha y Hora */}
+      <div className="pass-date-stub">
+        {dateParts ? (
+          <>
+            <span className="pass-day">{dateParts.day}</span>
+            <span className="pass-month">{dateParts.monthShort}</span>
+            {cita.hora ? (
+              <span className="pass-time">{formatHourShort(cita.hora)}</span>
+            ) : (
+              <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', marginTop: '6px' }}>{dateParts.year}</span>
+            )}
+          </>
         ) : (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '3px 10px',
-              borderRadius: 'var(--radius-full)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              background: 'rgba(13, 148, 136, 0.15)',
-              color: 'var(--primary-hover)',
-              border: '1px solid rgba(13, 148, 136, 0.3)'
-            }}
-          >
-            <span>👤 Cita Personal (Titular)</span>
-          </span>
-        )}
-
-        {urgency && (
-          <span className={`badge ${urgency.className}`} style={{ fontSize: '0.7rem', padding: '3px 9px' }}>
-            {urgency.label}
-          </span>
+          <>
+            <Clock size={20} color="var(--status-unscheduled)" />
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--status-unscheduled)', marginTop: '6px', lineHeight: 1.2 }}>
+              Sin fecha
+            </span>
+          </>
         )}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '10px' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            {cita.especialidad}
+      {/* Cuerpo principal */}
+      <div className="pass-body">
+        {/* Fila superior: Paciente + Tipo + Estado */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              color: 'var(--ink-primary)'
+            }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: patientColor, flexShrink: 0 }} />
+              <span>
+                {cita.familiar_nombre
+                  ? `${cita.familiar_nombre} · ${cita.familiar_parentesco}`
+                  : 'Titular'}
+              </span>
+            </span>
+
+            <span className="pill pill-tipo">{cita.tipo || 'Consulta'}</span>
+
+            {urgency && (
+              <span className={`pill ${urgency.pillClass}`}>{urgency.label}</span>
+            )}
+          </div>
+
+          <span className={`pill ${getStatusClass(cita.estado)}`}>
+            {cita.estado}
           </span>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginTop: '2px' }}>
+        </div>
+
+        {/* Título y especialidad */}
+        <div>
+          <h3 style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.25 }}>
             {cita.titulo}
           </h3>
+          <p style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+            {cita.especialidad}
+          </p>
         </div>
-        <span className={`badge ${getBadgeClass(cita.estado)}`}>
-          {cita.estado}
-        </span>
-      </div>
 
-      {/* Aviso de documentos faltantes en citas próximas */}
-      {needsUrgentDocs && (
+        {/* Aviso de documentos faltantes en citas próximas */}
+        {needsUrgentDocs && (
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '5px 10px',
+            borderRadius: 'var(--radius-xs)',
+            backgroundColor: 'var(--accent-warm-soft)',
+            color: 'var(--accent-warm-ink)',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            alignSelf: 'flex-start'
+          }}>
+            <AlertTriangle size={13} style={{ flexShrink: 0 }} />
+            <span>
+              {missingDocs === 1 ? 'Falta 1 requisito por alistar' : `Faltan ${missingDocs} requisitos por alistar`}
+            </span>
+          </div>
+        )}
+
+        {/* Médico y lugar */}
+        {(cita.doctor || cita.lugar) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+            {cita.doctor && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Stethoscope size={14} color="var(--brand)" />
+                <span>{cita.doctor}</span>
+              </span>
+            )}
+            {cita.lugar && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+                <MapPin size={14} color="var(--accent-warm)" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px' }}>
+                  {cita.lugar}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Pie de tarjeta: Checklist + Adjuntos + Calendar */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
-          padding: '6px 10px',
-          marginBottom: '10px',
-          borderRadius: 'var(--radius-sm)',
-          background: 'rgba(245, 158, 11, 0.14)',
-          border: '1px solid rgba(245, 158, 11, 0.35)',
-          color: '#fcd34d',
-          fontSize: '0.76rem',
-          fontWeight: 700
+          justifyContent: 'space-between',
+          gap: '10px',
+          flexWrap: 'wrap',
+          paddingTop: '8px',
+          marginTop: '2px',
+          borderTop: '1px solid var(--border)'
         }}>
-          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-          <span>
-            {missingDocs === 1
-              ? 'Falta 1 documento por alistar antes de la cita'
-              : `Faltan ${missingDocs} documentos por alistar antes de la cita`}
-          </span>
-        </div>
-      )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+              <FileCheck2 size={14} color={progressPct === 100 && totalDocs > 0 ? 'var(--status-completed)' : 'var(--ink-muted)'} />
+              <span className="tabular-nums">{completedDocs}/{totalDocs} requisitos</span>
+            </span>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <UserCheck size={15} color="var(--primary)" />
-          <span>Dr. {cita.doctor}</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={15} color="var(--secondary)" />
-            <span>{cita.fecha}</span>
+            {attachedFiles > 0 && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: 'var(--brand-ink)' }}>
+                <Paperclip size={13} />
+                <span className="tabular-nums">{attachedFiles} {attachedFiles === 1 ? 'archivo' : 'archivos'}</span>
+              </span>
+            )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Clock size={15} color="var(--secondary)" />
-            <span>{cita.hora}</span>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <MapPin size={15} color="#f43f5e" />
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '300px' }}>
-            {cita.lugar}
-          </span>
+
+          {cita.google_calendar_url && cita.estado === 'Pendiente' && (
+            <button
+              type="button"
+              onClick={handleOpenGoogleCalendar}
+              className="btn-ghost"
+              style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--brand-ink)' }}
+              title="Guardar recordatorio en Google Calendar"
+            >
+              <CalendarPlus size={14} />
+              <span>Google Calendar</span>
+            </button>
+          )}
         </div>
       </div>
-
-      {/* Botón rápido de Google Calendar Sync */}
-      <div style={{ marginBottom: '10px' }}>
-        <button
-          type="button"
-          onClick={handleOpenGoogleCalendar}
-          style={{
-            width: '100%',
-            background: 'rgba(66, 133, 244, 0.15)',
-            border: '1px solid rgba(66, 133, 244, 0.3)',
-            color: '#60a5fa',
-            borderRadius: 'var(--radius-sm)',
-            padding: '6px 10px',
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            transition: 'all 0.2s ease'
-          }}
-        >
-          <CalendarPlus size={14} />
-          <span>Recordatorio en Google Calendar</span>
-        </button>
-      </div>
-
-      {/* Progress Bar for Documents Checklist */}
-      <div style={{ paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', marginBottom: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)' }}>
-            <FileCheck size={14} color={progressPercentage === 100 ? 'var(--status-completed)' : 'var(--text-muted)'} />
-            <span>Checklist Documentos</span>
-          </div>
-          <span style={{ fontWeight: 700, color: progressPercentage === 100 ? 'var(--status-completed)' : 'var(--text-main)' }}>
-            {completedDocs} / {totalDocs} ({progressPercentage}%)
-          </span>
-        </div>
-        <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
-          <div
-            style={{
-              width: `${progressPercentage}%`,
-              height: '100%',
-              background: progressPercentage === 100 ? 'var(--status-completed)' : 'linear-gradient(90deg, var(--primary), var(--secondary))',
-              transition: 'width 0.4s ease'
-            }}
-          />
-        </div>
-      </div>
-    </div>
+    </article>
   );
 };

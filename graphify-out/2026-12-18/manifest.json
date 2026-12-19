@@ -25,8 +25,8 @@
     "semantic_hash": ""
   },
   "client/src/components/DocumentChecklist.jsx": {
-    "mtime": 1797631267.6402493,
-    "ast_hash": "dc3a3b5f1dfbd1566b4fba223f2339a3",
+    "mtime": 1797643293.0191379,
+    "ast_hash": "f715f3119d61a26b645abe3094d4e71f",
     "semantic_hash": ""
   },
   "client/src/components/Navbar.jsx": {
@@ -55,8 +55,8 @@
     "semantic_hash": ""
   },
   "client/src/services/api.js": {
-    "mtime": 1797631206.600245,
-    "ast_hash": "4df2916a96a2a04bb9a4e579e40cefe0",
+    "mtime": 1797643292.9560044,
+    "ast_hash": "51349f17d4d8abd0c143499c198d9c0d",
     "semantic_hash": ""
   },
   "client/vite.config.js": {
@@ -65,18 +65,18 @@
     "semantic_hash": ""
   },
   "server/package.json": {
-    "mtime": 1784861453.5313382,
-    "ast_hash": "c5d8319b15300864212e6221ccf20c7f",
+    "mtime": 1797643185.7774804,
+    "ast_hash": "43b4d13503c367ed786aa9b5bc6ed819",
     "semantic_hash": ""
   },
   "server/src/app.js": {
-    "mtime": 1797631111.1908066,
-    "ast_hash": "9fe7420465a71a6433faa1ae255df3d0",
+    "mtime": 1797643251.1043284,
+    "ast_hash": "3bd222000ad3551247b79c6de52753f0",
     "semantic_hash": ""
   },
   "server/src/config/database.js": {
-    "mtime": 1784863067.2267778,
-    "ast_hash": "e04b41c9111e54d9161628c8f2a24703",
+    "mtime": 1797643232.9153366,
+    "ast_hash": "843464f57012cb2f5c986bfd01a29bdc",
     "semantic_hash": ""
   },
   "server/src/controllers/authController.js": {
@@ -85,13 +85,13 @@
     "semantic_hash": ""
   },
   "server/src/controllers/citasController.js": {
-    "mtime": 1797631160.3212616,
-    "ast_hash": "4b3c98b1ab2ac65f9482a749d9aa9968",
+    "mtime": 1797643250.9790268,
+    "ast_hash": "2202ab090cacd3188fe377e6d0ed9b23",
     "semantic_hash": ""
   },
   "server/src/controllers/documentosController.js": {
-    "mtime": 1784778546.3244483,
-    "ast_hash": "ca15de92a3ca41fbd53217a3dc26e8c9",
+    "mtime": 1797643233.0203218,
+    "ast_hash": "e51489d72d752ee96e1b6438df4d881f",
     "semantic_hash": ""
   },
   "server/src/controllers/usersController.js": {
@@ -105,8 +105,8 @@
     "semantic_hash": ""
   },
   "server/src/middlewares/errorMiddleware.js": {
-    "mtime": 1784778538.7004702,
-    "ast_hash": "0988cba0f4ce60b505c5963b3cc066d3",
+    "mtime": 1797643251.0197363,
+    "ast_hash": "2e5c4785e7410b25310632456ca290cf",
     "semantic_hash": ""
   },
   "server/src/routes/authRoutes.js": {
@@ -120,8 +120,8 @@
     "semantic_hash": ""
   },
   "server/src/routes/documentosRoutes.js": {
-    "mtime": 1784778553.4666812,
-    "ast_hash": "6c94b441a307e1eb1ad54fdbaaed58d7",
+    "mtime": 1797643233.1074338,
+    "ast_hash": "8b644af7df169823398490de55b34d0f",
     "semantic_hash": ""
   },
   "server/src/routes/usersRoutes.js": {
@@ -130,8 +130,8 @@
     "semantic_hash": ""
   },
   "server/test-api.js": {
-    "mtime": 1797631352.5028865,
-    "ast_hash": "c29a522c1870b823ca781c446b9e612b",
+    "mtime": 1797643306.8478675,
+    "ast_hash": "a3e002d22f220e4fd7855b9ec98eac72",
     "semantic_hash": ""
   },
   ".agents/rules/graphify.md": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "docs/DESPLIEGUE_Y_ARCHIVOS.md": {
-    "mtime": 1784861305.3220713,
-    "ast_hash": "1d06ef67d96614266d9fd520069de7e5",
+    "mtime": 1797643293.1981509,
+    "ast_hash": "f0885db62a70905c558340a10b8f0583",
     "semantic_hash": ""
   },
   "server/src/services/calendarService.js": {
@@ -247,6 +247,26 @@
   "server/src/middlewares/securityMiddleware.js": {
     "mtime": 1797631111.1153097,
     "ast_hash": "16f31df32ba9b9c68b860893b6eeb576",
+    "semantic_hash": ""
+  },
+  "client/vercel.json": {
+    "mtime": 1797643293.1366582,
+    "ast_hash": "cdb0abb9371ba314177b34375ac62e36",
+    "semantic_hash": ""
+  },
+  "server/src/services/storageService.js": {
+    "mtime": 1797643232.9733155,
+    "ast_hash": "73b0ef79f291ed5339c164708bb18e4e",
+    "semantic_hash": ""
+  },
+  "server/supabase/migrations/001_initial_schema.sql": {
+    "mtime": 1797643158.413289,
+    "ast_hash": "61abfcec6fe60f8e759ceaf462ae9fc2",
+    "semantic_hash": ""
+  },
+  "render.yaml": {
+    "mtime": 1797643293.0738475,
+    "ast_hash": "c8e93fc40e8de7d7a89154ba6ee12dee",
     "semantic_hash": ""
   }
 }

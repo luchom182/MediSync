@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { HeartPulse, Lock, Mail, User, ShieldCheck } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from '../components/BrandLogo';
+import { Lock, Mail, User, ShieldCheck, CalendarCheck2, FolderLock, Users, Sun, Moon } from 'lucide-react';
 
 const isRealGoogleClientId = (id) => {
   if (!id || typeof id !== 'string') return false;
@@ -11,6 +13,7 @@ const isRealGoogleClientId = (id) => {
 
 export const AuthPage = () => {
   const { login, register, loginWithGoogle } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({
     nombre: '',
@@ -28,10 +31,7 @@ export const AuthPage = () => {
   const hasGoogleClientId = isRealGoogleClientId(rawGoogleClientId);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
@@ -63,13 +63,12 @@ export const AuthPage = () => {
     }
   };
 
-  // Inicialización resiliente de Google Identity Services SDK (evita condición de carrera con async defer)
   useEffect(() => {
     if (!hasGoogleClientId) return;
 
     let cancelled = false;
     let attempts = 0;
-    const maxAttempts = 40; // ~8 segundos máx
+    const maxAttempts = 40;
 
     const initGoogle = () => {
       if (cancelled) return true;
@@ -100,9 +99,9 @@ export const AuthPage = () => {
 
         btnContainer.innerHTML = '';
         gsi.renderButton(btnContainer, {
-          theme: 'outline',
+          theme: theme === 'dark' ? 'filled_black' : 'outline',
           size: 'large',
-          width: Math.min(btnContainer.offsetWidth || 340, 352),
+          width: 340,
           text: 'continue_with',
           shape: 'pill',
           locale: 'es'
@@ -129,209 +128,259 @@ export const AuthPage = () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [hasGoogleClientId, rawGoogleClientId]);
+  }, [hasGoogleClientId, rawGoogleClientId, theme]);
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '20px'
-    }}>
-      <div className="glass-card" style={{ width: '100%', maxWidth: '400px', padding: '28px 24px', borderRadius: 'var(--radius-lg)' }}>
-        
-        {/* Header Branding */}
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div style={{
-            width: '54px',
-            height: '54px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            boxShadow: 'var(--shadow-glow)',
-            marginBottom: '10px'
-          }}>
-            <HeartPulse size={30} />
-          </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, background: 'linear-gradient(90deg, #fff, var(--secondary))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+    <div className="auth-layout">
+      {/* Panel Editorial Izquierdo (visible en escritorio) */}
+      <aside className="auth-editorial-panel">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <svg width="38" height="38" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect width="64" height="64" rx="18" fill="rgba(247,245,240,0.14)" />
+            <rect x="13" y="17" width="38" height="34" rx="9" stroke="#F7F5F0" strokeWidth="3.2" />
+            <path d="M23 12V20M41 12V20" stroke="#F7F5F0" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M32 27V41M25 34H39" stroke="#E5B687" strokeWidth="3.5" strokeLinecap="round" />
+          </svg>
+          <span className="font-serif" style={{ fontSize: '1.35rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
             MediSync
-          </h1>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Gestión de Citas Médicas & Recordatorios en Google Calendar
+          </span>
+        </div>
+
+        <div style={{ maxWidth: '440px', margin: '48px 0' }}>
+          <p style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#E5B687', marginBottom: '14px' }}>
+            Agenda Clínica Familiar
           </p>
-        </div>
+          <h1 className="font-serif" style={{ fontSize: '2.55rem', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-0.025em', marginBottom: '18px' }}>
+            La salud de tu familia, en calma y siempre a mano.
+          </h1>
+          <p style={{ fontSize: '0.96rem', lineHeight: 1.65, color: 'rgba(247, 245, 240, 0.82)', marginBottom: '34px' }}>
+            Centraliza consultas, exámenes, controles por agendar y órdenes médicas de tus seres queridos sin perder un solo documento antes de llegar al consultorio.
+          </p>
 
-        {/* Botón Oficial de Google Identity Services (contenedor vacío dedicado al SDK para no chocar con React DOM) */}
-        {hasGoogleClientId && (
-          <div style={{ marginBottom: '18px' }}>
-            {!googleReady && (
-              <div className="skeleton" style={{ width: '100%', height: '42px', borderRadius: '9999px' }} />
-            )}
-            <div
-              ref={googleButtonRef}
-              id="googleButtonContainer"
-              style={{
-                width: '100%',
-                display: googleReady ? 'flex' : 'none',
-                justifyContent: 'center',
-                alignItems: 'center'
-              }}
-            />
-          </div>
-        )}
-
-        {hasGoogleClientId && (
-          <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0', color: 'var(--text-dim)', fontSize: '0.78rem' }}>
-            <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
-            <span style={{ padding: '0 10px', textTransform: 'uppercase', fontWeight: 600 }}>o usa tu correo</span>
-            <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
-          </div>
-        )}
-
-        {/* Tab Switcher */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          background: 'rgba(15, 23, 42, 0.6)',
-          padding: '4px',
-          borderRadius: 'var(--radius-md)',
-          marginBottom: '16px',
-          border: '1px solid var(--border-color)'
-        }}>
-          <button
-            type="button"
-            onClick={() => { setIsLogin(true); setError(null); }}
-            style={{
-              padding: '8px',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              cursor: 'pointer',
-              background: isLogin ? 'var(--primary)' : 'transparent',
-              color: isLogin ? '#fff' : 'var(--text-muted)',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            Iniciar Sesión
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsLogin(false); setError(null); }}
-            style={{
-              padding: '8px',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              cursor: 'pointer',
-              background: !isLogin ? 'var(--primary)' : 'transparent',
-              color: !isLogin ? '#fff' : 'var(--text-muted)',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            Registrarse
-          </button>
-        </div>
-
-        {error && (
-          <div style={{
-            padding: '10px 14px',
-            background: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: 'var(--radius-md)',
-            color: '#f87171',
-            fontSize: '0.85rem',
-            marginBottom: '16px'
-          }}>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {!isLogin && (
-            <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                Nombre Completo
-              </label>
-              <div style={{ position: 'relative' }}>
-                <User size={18} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-                <input
-                  type="text"
-                  name="nombre"
-                  placeholder="Tu nombre completo"
-                  value={formData.nombre}
-                  onChange={handleChange}
-                  required={!isLogin}
-                  className="input-field"
-                  style={{ paddingLeft: '38px' }}
-                />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+              <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(247,245,240,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Users size={17} color="#E5B687" />
               </div>
+              <div>
+                <h3 style={{ fontSize: '0.92rem', fontWeight: 700 }}>Núcleo familiar organizado</h3>
+                <p style={{ fontSize: '0.82rem', color: 'rgba(247,245,240,0.72)' }}>Lleva tus citas y las de tu madre, pareja o hijos desde una sola cuenta.</p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+              <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(247,245,240,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <FolderLock size={17} color="#E5B687" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '0.92rem', fontWeight: 700 }}>Bóveda privada de órdenes y PDFs</h3>
+                <p style={{ fontSize: '0.82rem', color: 'rgba(247,245,240,0.72)' }}>Adjunta fotos o PDFs en almacenamiento privado con enlaces temporales seguros.</p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+              <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(247,245,240,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <CalendarCheck2 size={17} color="#E5B687" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '0.92rem', fontWeight: 700 }}>Recordatorios en Google Calendar</h3>
+                <p style={{ fontSize: '0.82rem', color: 'rgba(247,245,240,0.72)' }}>Envía cada cita con hora exacta y nombre del familiar a tu calendario en un toque.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p style={{ fontSize: '0.78rem', color: 'rgba(247, 245, 240, 0.58)' }}>
+          Privacidad protegida con acceso autenticado y enlaces firmados.
+        </p>
+      </aside>
+
+      {/* Panel Derecho: Formulario limpio */}
+      <main className="auth-form-panel">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="btn-ghost"
+          style={{ position: 'absolute', top: '16px', right: '16px' }}
+          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          aria-label="Cambiar tema"
+        >
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+
+        <div className="auth-card">
+          <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+            <div style={{ display: 'inline-flex', marginBottom: '12px' }}>
+              <BrandLogo size={42} showWordmark={false} />
+            </div>
+            <h2 className="font-serif" style={{ fontSize: '1.6rem', fontWeight: 600, color: 'var(--ink-primary)', letterSpacing: '-0.02em' }}>
+              {isLogin ? 'Bienvenido a MediSync' : 'Crea tu cuenta familiar'}
+            </h2>
+            <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginTop: '4px' }}>
+              {isLogin ? 'Accede a tus citas, exámenes y documentos clínicos.' : 'Empieza a organizar tus citas médicas en segundos.'}
+            </p>
+          </div>
+
+          {hasGoogleClientId && (
+            <div style={{ marginBottom: '18px' }}>
+              {!googleReady && (
+                <div className="skeleton" style={{ width: '100%', height: '42px', borderRadius: '9999px' }} />
+              )}
+              <div
+                ref={googleButtonRef}
+                id="googleButtonContainer"
+                style={{
+                  width: '100%',
+                  display: googleReady ? 'flex' : 'none',
+                  justifyContent: 'center',
+                  alignItems: 'center'
+                }}
+              />
             </div>
           )}
 
-          <div>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-              Correo Electrónico
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={18} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                type="email"
-                name="email"
-                placeholder="ejemplo@gmail.com"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                className="input-field"
-                style={{ paddingLeft: '38px' }}
-              />
+          {hasGoogleClientId && (
+            <div style={{ display: 'flex', alignItems: 'center', margin: '16px 0', color: 'var(--ink-muted)', fontSize: '0.75rem' }}>
+              <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
+              <span style={{ padding: '0 12px', fontWeight: 600 }}>o continúa con correo</span>
+              <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
             </div>
+          )}
+
+          {/* Switcher */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            background: 'var(--bg-subtle)',
+            padding: '4px',
+            borderRadius: 'var(--radius-sm)',
+            marginBottom: '16px'
+          }}>
+            <button
+              type="button"
+              onClick={() => { setIsLogin(true); setError(null); }}
+              style={{
+                padding: '8px',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                border: 'none',
+                borderRadius: '7px',
+                cursor: 'pointer',
+                background: isLogin ? 'var(--bg-surface)' : 'transparent',
+                color: isLogin ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                boxShadow: isLogin ? 'var(--shadow-xs)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsLogin(false); setError(null); }}
+              style={{
+                padding: '8px',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                border: 'none',
+                borderRadius: '7px',
+                cursor: 'pointer',
+                background: !isLogin ? 'var(--bg-surface)' : 'transparent',
+                color: !isLogin ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                boxShadow: !isLogin ? 'var(--shadow-xs)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              Crear cuenta
+            </button>
           </div>
 
-          <div>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-              Contraseña {!isLogin && <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(mín. 8 caracteres)</span>}
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                type="password"
-                name="password"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={handleChange}
-                minLength={!isLogin ? 8 : undefined}
-                required
-                className="input-field"
-                style={{ paddingLeft: '38px' }}
-              />
+          {error && (
+            <div style={{
+              padding: '10px 13px',
+              background: 'var(--status-cancelled-bg)',
+              color: 'var(--status-cancelled)',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              marginBottom: '14px'
+            }}>
+              {error}
             </div>
-          </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary"
-            style={{ width: '100%', marginTop: '6px', padding: '12px' }}
-          >
-            {loading ? (
-              <span>Cargando...</span>
-            ) : (
-              <span>{isLogin ? 'Ingresar a MediSync' : 'Crear mi Cuenta'}</span>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {!isLogin && (
+              <div>
+                <label className="field-label">Nombre completo</label>
+                <div style={{ position: 'relative' }}>
+                  <User size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    name="nombre"
+                    placeholder="Tu nombre completo"
+                    value={formData.nombre}
+                    onChange={handleChange}
+                    required={!isLogin}
+                    className="input-field"
+                    style={{ paddingLeft: '36px' }}
+                  />
+                </div>
+              </div>
             )}
-          </button>
-        </form>
 
-        <div style={{ textAlign: 'center', marginTop: '18px', fontSize: '0.75rem', color: 'var(--text-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-          <ShieldCheck size={14} color="var(--primary)" />
-          <span>Autenticación OAuth 2.0 & JWT Segura</span>
+            <div>
+              <label className="field-label">Correo electrónico</label>
+              <div style={{ position: 'relative' }}>
+                <Mail size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  type="email"
+                  name="email"
+                  placeholder="ejemplo@gmail.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  required
+                  className="input-field"
+                  style={{ paddingLeft: '36px' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="field-label">
+                Contraseña {!isLogin && <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(mín. 8 caracteres)</span>}
+              </label>
+              <div style={{ position: 'relative' }}>
+                <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  minLength={!isLogin ? 8 : undefined}
+                  required
+                  className="input-field"
+                  style={{ paddingLeft: '36px' }}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary"
+              style={{ width: '100%', marginTop: '6px', padding: '11px' }}
+            >
+              {loading ? 'Ingresando...' : isLogin ? 'Ingresar a MediSync' : 'Crear mi cuenta'}
+            </button>
+          </form>
+
+          <div style={{ textAlign: 'center', marginTop: '18px', fontSize: '0.75rem', color: 'var(--ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+            <ShieldCheck size={14} color="var(--brand)" />
+            <span>Sesión cifrada con OAuth 2.0 y JWT</span>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

@@ -1,26 +1,64 @@
-/**
- * Calcula la proximidad de una cita médica en horario local sin desfase UTC.
- * Retorna null si la cita ya está Completada o Cancelada.
- */
+const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MONTHS_LONG = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+];
+
+export const EDITORIAL_FAMILY_COLORS = [
+  { hex: '#C86D3B', label: 'Terracota' },
+  { hex: '#3E6389', label: 'Azul pizarra' },
+  { hex: '#7B4E73', label: 'Ciruela' },
+  { hex: '#2A7B7B', label: 'Petróleo' },
+  { hex: '#B8862D', label: 'Ocre' },
+  { hex: '#5D7052', label: 'Oliva' }
+];
+
+export const parseLocalDate = (fecha) => {
+  if (!fecha) return null;
+  const parts = String(fecha).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+};
+
+export const formatDateParts = (fecha) => {
+  const dt = parseLocalDate(fecha);
+  if (!dt) return null;
+  return {
+    day: String(dt.getDate()).padStart(2, '0'),
+    monthShort: MONTHS_SHORT[dt.getMonth()],
+    monthLong: MONTHS_LONG[dt.getMonth()],
+    year: String(dt.getFullYear()),
+    full: `${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()].toLowerCase()} ${dt.getFullYear()}`
+  };
+};
+
+export const formatHourShort = (hora) => {
+  if (!hora) return '';
+  const [hStr, mStr] = String(hora).split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hora;
+  const suffix = h >= 12 ? 'p.m.' : 'a.m.';
+  const h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+};
+
 export const getAppointmentUrgency = (cita) => {
   if (!cita || cita.estado !== 'Pendiente' || !cita.fecha) return null;
 
-  const parts = String(cita.fecha).split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const citaDay = parseLocalDate(cita.fecha);
+  if (!citaDay) return null;
 
-  const [year, month, day] = parts;
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const citaDay = new Date(year, month - 1, day);
-
   const msPerDay = 24 * 60 * 60 * 1000;
   const daysDiff = Math.round((citaDay.getTime() - todayStart.getTime()) / msPerDay);
 
   if (daysDiff < 0) {
     return {
       type: 'overdue',
-      label: daysDiff === -1 ? 'Ayer (Vencida)' : `Hace ${Math.abs(daysDiff)} días`,
-      className: 'urgency-overdue',
+      label: daysDiff === -1 ? 'Ayer' : `Hace ${Math.abs(daysDiff)} días`,
+      pillClass: 'pill-tipo',
       daysDiff
     };
   }
@@ -29,7 +67,7 @@ export const getAppointmentUrgency = (cita) => {
     return {
       type: 'today',
       label: 'Hoy',
-      className: 'urgency-today',
+      pillClass: 'pill-urgency-today',
       daysDiff: 0
     };
   }
@@ -38,7 +76,7 @@ export const getAppointmentUrgency = (cita) => {
     return {
       type: 'tomorrow',
       label: 'Mañana',
-      className: 'urgency-tomorrow',
+      pillClass: 'pill-urgency-today',
       daysDiff: 1
     };
   }
@@ -47,7 +85,7 @@ export const getAppointmentUrgency = (cita) => {
     return {
       type: 'soon',
       label: `En ${daysDiff} días`,
-      className: 'urgency-soon',
+      pillClass: 'pill-urgency-soon',
       daysDiff
     };
   }

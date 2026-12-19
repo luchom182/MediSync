@@ -1,0 +1,205 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { FileText, Image, ExternalLink, Search, FolderLock, ArrowUpRight } from 'lucide-react';
+import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+export const DocumentsVaultView = ({ familiares, onOpenCita }) => {
+  const { showToast } = useToast();
+  const [docs, setDocs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [patientFilter, setPatientFilter] = useState('todos');
+  const [search, setSearch] = useState('');
+  const [openingId, setOpeningId] = useState(null);
+
+  const fetchVault = async () => {
+    setLoading(true);
+    try {
+      const endpoint = patientFilter === 'todos'
+        ? '/documentos'
+        : `/documentos?familiar_id=${encodeURIComponent(patientFilter)}`;
+      const res = await api.get(endpoint);
+      if (res.success && res.documentos) {
+        setDocs(res.documentos);
+      }
+    } catch (err) {
+      showToast(err.message || 'No se pudo cargar la bóveda de documentos.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchVault();
+  }, [patientFilter]);
+
+  const filteredDocs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return docs;
+    return docs.filter((d) =>
+      (d.nombre || '').toLowerCase().includes(q) ||
+      (d.file_name || '').toLowerCase().includes(q) ||
+      (d.cita_titulo || '').toLowerCase().includes(q) ||
+      (d.categoria || '').toLowerCase().includes(q) ||
+      (d.familiar_nombre || '').toLowerCase().includes(q)
+    );
+  }, [docs, search]);
+
+  const handleOpen = async (docId) => {
+    setOpeningId(docId);
+    try {
+      await api.openProtectedFile(docId);
+    } catch (err) {
+      showToast(err.message || 'No se pudo abrir el archivo.', 'error');
+    } finally {
+      setOpeningId(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Bóveda de documentos</h1>
+          <p className="page-subtitle">
+            Todas tus órdenes médicas, historias clínicas y resultados privados listos para consulta.
+          </p>
+        </div>
+      </div>
+
+      {/* Buscador y filtro por familiar */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+        <div style={{ position: 'relative' }}>
+          <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+          <input
+            type="text"
+            placeholder="Buscar orden, historia clínica, examen o nombre de archivo..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input-field"
+            style={{ paddingLeft: '36px' }}
+          />
+        </div>
+
+        <div className="chip-row">
+          <button
+            type="button"
+            onClick={() => setPatientFilter('todos')}
+            className={`filter-chip ${patientFilter === 'todos' ? 'active' : ''}`}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            onClick={() => setPatientFilter('titular')}
+            className={`filter-chip ${patientFilter === 'titular' ? 'active' : ''}`}
+          >
+            Titular
+          </button>
+          {familiares.map((fam) => (
+            <button
+              key={fam.id}
+              type="button"
+              onClick={() => setPatientFilter(String(fam.id))}
+              className={`filter-chip ${patientFilter === String(fam.id) ? 'active' : ''}`}
+            >
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: fam.color_tag || 'var(--brand)' }} />
+              <span>{fam.nombre}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="cards-grid two-col">
+          <div className="skeleton" style={{ height: '130px' }} />
+          <div className="skeleton" style={{ height: '130px' }} />
+        </div>
+      ) : filteredDocs.length > 0 ? (
+        <div className="cards-grid two-col">
+          {filteredDocs.map((doc) => {
+            const isPdf = doc.file_mime === 'application/pdf';
+            return (
+              <div key={doc.id} className="surface-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    backgroundColor: isPdf ? 'var(--accent-warm-soft)' : 'var(--brand-soft)',
+                    color: isPdf ? 'var(--accent-warm-ink)' : 'var(--brand-ink)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    {isPdf ? <FileText size={20} /> : <Image size={20} />}
+                  </div>
+
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                      <span className="pill pill-tipo">{doc.categoria}</span>
+                      <span style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
+                        {doc.familiar_nombre ? `${doc.familiar_nombre} · ${doc.familiar_parentesco}` : 'Titular'}
+                      </span>
+                    </div>
+
+                    <h3 style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--ink-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {doc.nombre}
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {doc.file_name} {doc.file_size ? `· ${formatFileSize(doc.file_size)}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', padding: '8px 10px', backgroundColor: 'var(--bg-canvas)', borderRadius: 'var(--radius-xs)' }}>
+                  Cita: <strong>{doc.cita_titulo}</strong> {doc.cita_fecha ? `(${doc.cita_fecha})` : ''}
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleOpen(doc.id)}
+                    disabled={openingId === doc.id}
+                    className="btn-primary"
+                    style={{ flex: 1, padding: '8px 12px', fontSize: '0.82rem' }}
+                  >
+                    <ExternalLink size={14} />
+                    <span>{openingId === doc.id ? 'Abriendo...' : 'Abrir archivo'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenCita(doc.cita_id)}
+                    className="btn-secondary"
+                    style={{ padding: '8px 12px', fontSize: '0.82rem' }}
+                    title="Ver cita asociada"
+                  >
+                    <span>Cita</span>
+                    <ArrowUpRight size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="surface-card" style={{ padding: '38px 20px', textAlign: 'center' }}>
+          <FolderLock size={30} color="var(--ink-muted)" style={{ marginBottom: '10px' }} />
+          <h3 className="font-serif" style={{ fontSize: '1.08rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '4px' }}>
+            Sin archivos adjuntos todavía
+          </h3>
+          <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', maxWidth: '360px', margin: '0 auto' }}>
+            Cuando adjuntes órdenes médicas, historias clínicas o resultados (PDF o foto) dentro de cualquier cita, aparecerán organizados aquí.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};

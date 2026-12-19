@@ -31,6 +31,40 @@ const MIME_EXTENSIONS = {
 const ALLOWED_MIME_TYPES = Object.keys(MIME_EXTENSIONS);
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
+/**
+ * Verifica los primeros bytes reales (magic bytes) del archivo para evitar
+ * que un archivo disfrazado pase solo por Content-Type.
+ */
+const hasValidMagicBytes = (buffer, mimeType) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false;
+  switch (mimeType) {
+    case 'application/pdf':
+      return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+    case 'image/jpeg':
+      return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    case 'image/png':
+      return (
+        buffer.length >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a
+      );
+    case 'image/webp':
+      return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    default:
+      return false;
+  }
+};
+
 const sanitizeFileName = (originalName, mimeType) => {
   const ext = MIME_EXTENSIONS[mimeType] || path.extname(originalName || '').toLowerCase() || '';
   const base = path.basename(originalName || 'documento', path.extname(originalName || ''))
@@ -63,6 +97,12 @@ const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, 
   const ext = MIME_EXTENSIONS[mimeType];
   if (!ext) {
     const err = new Error('Tipo de archivo no permitido. Solo PDF, JPG, PNG o WEBP.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!hasValidMagicBytes(buffer, mimeType)) {
+    const err = new Error('El contenido del archivo no coincide con un PDF o imagen válida.');
     err.statusCode = 400;
     throw err;
   }

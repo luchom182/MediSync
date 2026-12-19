@@ -95,14 +95,15 @@ if (usePostgres) {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         familiar_id INTEGER,
+        tipo TEXT NOT NULL DEFAULT 'Consulta',
         titulo TEXT NOT NULL,
         especialidad TEXT NOT NULL,
-        doctor TEXT NOT NULL,
-        fecha DATE NOT NULL,
-        hora TIME NOT NULL,
-        lugar TEXT NOT NULL,
-        estado TEXT CHECK(estado IN ('Pendiente', 'Completada', 'Cancelada')) DEFAULT 'Pendiente',
-        notas TEXT,
+        doctor TEXT NOT NULL DEFAULT '',
+        fecha TEXT NOT NULL DEFAULT '',
+        hora TEXT NOT NULL DEFAULT '',
+        lugar TEXT NOT NULL DEFAULT '',
+        estado TEXT CHECK(estado IN ('Por agendar', 'Pendiente', 'Completada', 'Cancelada')) DEFAULT 'Pendiente',
+        notas TEXT DEFAULT '',
         google_calendar_event_id TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -111,7 +112,81 @@ if (usePostgres) {
     `);
 
     db.run('ALTER TABLE citas ADD COLUMN familiar_id INTEGER;', () => {});
+    db.run("ALTER TABLE citas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'Consulta';", () => {});
     db.run('ALTER TABLE citas ADD COLUMN google_calendar_event_id TEXT;', () => {});
+
+    // Si la tabla SQLite local fue creada con el CHECK anterior sin 'Por agendar', recrearla preservando filas
+    db.get("SELECT sql FROM sqlite_master WHERE type='table' AND name='citas'", (err, row) => {
+      if (!err && row && row.sql && !row.sql.includes('Por agendar')) {
+        db.serialize(() => {
+          db.run('PRAGMA foreign_keys = OFF;');
+          db.run('PRAGMA legacy_alter_table = ON;');
+          db.run('ALTER TABLE citas RENAME TO citas_old;');
+          db.run(`
+            CREATE TABLE citas (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id INTEGER NOT NULL,
+              familiar_id INTEGER,
+              tipo TEXT NOT NULL DEFAULT 'Consulta',
+              titulo TEXT NOT NULL,
+              especialidad TEXT NOT NULL,
+              doctor TEXT NOT NULL DEFAULT '',
+              fecha TEXT NOT NULL DEFAULT '',
+              hora TEXT NOT NULL DEFAULT '',
+              lugar TEXT NOT NULL DEFAULT '',
+              estado TEXT CHECK(estado IN ('Por agendar', 'Pendiente', 'Completada', 'Cancelada')) DEFAULT 'Pendiente',
+              notas TEXT DEFAULT '',
+              google_calendar_event_id TEXT,
+              created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+              FOREIGN KEY (familiar_id) REFERENCES familiares(id) ON DELETE SET NULL
+            );
+          `);
+          db.run(`
+            INSERT INTO citas (id, user_id, familiar_id, tipo, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas, google_calendar_event_id, created_at)
+            SELECT id, user_id, familiar_id, COALESCE(tipo, 'Consulta'), titulo, especialidad, COALESCE(doctor, ''), COALESCE(fecha, ''), COALESCE(hora, ''), COALESCE(lugar, ''), estado, COALESCE(notas, ''), google_calendar_event_id, created_at
+            FROM citas_old;
+          `);
+          db.run('DROP TABLE citas_old;');
+          db.run('PRAGMA legacy_alter_table = OFF;');
+          db.run('PRAGMA foreign_keys = ON;');
+        });
+      }
+    });
+
+    // Reparar referencia de documentos si quedó apuntando a citas_old tras una migración previa
+    db.get("SELECT sql FROM sqlite_master WHERE type='table' AND name='documentos'", (err, row) => {
+      if (!err && row && row.sql && row.sql.includes('citas_old')) {
+        db.serialize(() => {
+          db.run('PRAGMA foreign_keys = OFF;');
+          db.run('PRAGMA legacy_alter_table = ON;');
+          db.run('ALTER TABLE documentos RENAME TO documentos_old;');
+          db.run(`
+            CREATE TABLE documentos (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              cita_id INTEGER NOT NULL,
+              nombre TEXT NOT NULL,
+              categoria TEXT DEFAULT 'Requisito',
+              completado INTEGER DEFAULT 0,
+              file_path TEXT,
+              file_name TEXT,
+              file_mime TEXT,
+              file_size INTEGER,
+              created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (cita_id) REFERENCES citas(id) ON DELETE CASCADE
+            );
+          `);
+          db.run(`
+            INSERT INTO documentos (id, cita_id, nombre, categoria, completado, file_path, file_name, file_mime, file_size, created_at)
+            SELECT id, cita_id, nombre, categoria, completado, file_path, file_name, file_mime, file_size, created_at
+            FROM documentos_old;
+          `);
+          db.run('DROP TABLE documentos_old;');
+          db.run('PRAGMA legacy_alter_table = OFF;');
+          db.run('PRAGMA foreign_keys = ON;');
+        });
+      }
+    });
 
     db.run(`
       CREATE TABLE IF NOT EXISTS documentos (

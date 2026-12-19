@@ -10,9 +10,37 @@ const getHeaders = () => ({
   ...getAuthHeader()
 });
 
-const handleResponse = async (response) => {
+let slowRequestsActive = 0;
+
+const notifyWaking = (active) => {
+  window.dispatchEvent(new CustomEvent('medisync:waking', { detail: { active } }));
+};
+
+const fetchWithMonitor = async (url, options) => {
+  let markedSlow = false;
+  const timer = setTimeout(() => {
+    markedSlow = true;
+    slowRequestsActive += 1;
+    notifyWaking(true);
+  }, 4000);
+
+  try {
+    return await fetch(url, options);
+  } finally {
+    clearTimeout(timer);
+    if (markedSlow) {
+      slowRequestsActive = Math.max(0, slowRequestsActive - 1);
+      if (slowRequestsActive === 0) notifyWaking(false);
+    }
+  }
+};
+
+const handleResponse = async (response, hadAuth) => {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401 && hadAuth) {
+      window.dispatchEvent(new CustomEvent('medisync:unauthorized'));
+    }
     const errorMsg = data.error || `Error ${response.status}: ${response.statusText}`;
     throw new Error(errorMsg);
   }
@@ -20,61 +48,68 @@ const handleResponse = async (response) => {
 };
 
 export const api = {
+  warmup: () => {
+    fetch(`${API_BASE_URL}/health`, { method: 'GET' }).catch(() => {});
+  },
+
   get: async (endpoint) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getHeaders();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'GET',
-      headers: getHeaders()
+      headers
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
   post: async (endpoint, body) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getHeaders();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
-      headers: getHeaders(),
+      headers,
       body: JSON.stringify(body)
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
   put: async (endpoint, body) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getHeaders();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'PUT',
-      headers: getHeaders(),
+      headers,
       body: JSON.stringify(body)
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
   patch: async (endpoint, body) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getHeaders();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'PATCH',
-      headers: getHeaders(),
+      headers,
       body: body ? JSON.stringify(body) : undefined
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
   delete: async (endpoint) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getHeaders();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'DELETE',
-      headers: getHeaders()
+      headers
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
   upload: async (endpoint, formData) => {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const headers = getAuthHeader();
+    const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
-      headers: getAuthHeader(),
+      headers,
       body: formData
     });
-    return handleResponse(response);
+    return handleResponse(response, Boolean(headers.Authorization));
   },
 
-  /**
-   * Abre un archivo médico privado (URL firmada de Supabase Storage o stream autenticado en local)
-   */
   openProtectedFile: async (docId) => {
     const res = await api.get(`/documentos/${docId}/file`);
     if (res.mode === 'signed_url' && res.url) {
@@ -83,7 +118,7 @@ export const api = {
     }
 
     if (res.mode === 'stream' && res.downloadPath) {
-      const fileResp = await fetch(`${API_BASE_URL}${res.downloadPath}`, {
+      const fileResp = await fetchWithMonitor(`${API_BASE_URL}${res.downloadPath}`, {
         method: 'GET',
         headers: getAuthHeader()
       });

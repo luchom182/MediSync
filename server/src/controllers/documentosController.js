@@ -1,9 +1,71 @@
-const { get, run } = require('../config/database');
+const { query, get, run } = require('../config/database');
 const {
   uploadMedicalFile,
   getMedicalFileAccess,
   deleteMedicalFile
 } = require('../services/storageService');
+
+// Bóveda de Documentos: lista todos los archivos adjuntos del usuario (filtrables por familiar)
+const getAllDocumentos = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const { familiar_id, categoria } = req.query;
+
+    let sql = `
+      SELECT
+        d.id,
+        d.cita_id,
+        d.nombre,
+        d.categoria,
+        d.completado,
+        d.file_name,
+        d.file_mime,
+        d.file_size,
+        d.created_at,
+        c.titulo AS cita_titulo,
+        c.especialidad AS cita_especialidad,
+        c.tipo AS cita_tipo,
+        c.fecha AS cita_fecha,
+        c.estado AS cita_estado,
+        c.familiar_id,
+        f.nombre AS familiar_nombre,
+        f.parentesco AS familiar_parentesco,
+        f.color_tag AS familiar_color
+      FROM documentos d
+      JOIN citas c ON d.cita_id = c.id
+      LEFT JOIN familiares f ON c.familiar_id = f.id
+      WHERE c.user_id = ? AND d.file_path IS NOT NULL
+    `;
+
+    const params = [userId];
+
+    if (familiar_id) {
+      if (familiar_id === 'titular') {
+        sql += ' AND c.familiar_id IS NULL';
+      } else {
+        sql += ' AND c.familiar_id = ?';
+        params.push(familiar_id);
+      }
+    }
+
+    if (categoria) {
+      sql += ' AND d.categoria = ?';
+      params.push(categoria);
+    }
+
+    sql += ' ORDER BY d.created_at DESC, d.id DESC';
+
+    const documentos = await query(sql, params);
+
+    res.json({
+      success: true,
+      count: documentos.length,
+      documentos
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
 const findOwnedDocument = async (docId, userId) => {
   return get(
@@ -254,6 +316,7 @@ const deleteDocumento = async (req, res, next) => {
 };
 
 module.exports = {
+  getAllDocumentos,
   toggleDocumento,
   addDocumento,
   uploadDocumentoFile,
