@@ -199,7 +199,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
           <div style={{ color: 'var(--status-cancelled)', padding: '16px', textAlign: 'center', fontWeight: 600 }}>{error}</div>
         ) : citaDetail && isEditing ? (
           <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Paciente</label>
                 <select
@@ -229,7 +229,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Tipo</label>
                 <select
@@ -270,7 +270,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Fecha {isEditPorAgendar ? '(opcional)' : '*'}</label>
                 <input
@@ -293,7 +293,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Médico / Especialista</label>
                 <input
@@ -361,7 +361,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
               <label className="field-label" style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Estado
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+              <div className="status-grid-4">
                 {ESTADOS.map((st) => {
                   const active = citaDetail.estado === st;
                   return (

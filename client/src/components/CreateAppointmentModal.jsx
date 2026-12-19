@@ -200,7 +200,7 @@ export const CreateAppointmentModal = ({
           </div>
 
           {/* Tipo y Especialidad */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '10px' }}>
+          <div className="form-row-2">
             <div>
               <label className="field-label">Tipo</label>
               <select name="tipo" value={formData.tipo} onChange={handleChange} className="input-field">
@@ -233,7 +233,7 @@ export const CreateAppointmentModal = ({
           </div>
 
           {!isPorAgendar && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Fecha *</label>
                 <input
@@ -259,7 +259,7 @@ export const CreateAppointmentModal = ({
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="form-row-2">
             <div>
               <label className="field-label">Médico / Especialista {isPorAgendar ? '(opcional)' : ''}</label>
               <input

@@ -275,37 +275,39 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
       </div>
 
       {/* Agregar nuevo documento */}
-      <form onSubmit={handleAddDocument} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      <form onSubmit={handleAddDocument} className="checklist-add-form">
         <input
           type="text"
           placeholder="Añadir requisito, orden o historia clínica..."
           value={newDocName}
           onChange={(e) => setNewDocName(e.target.value)}
           className="input-field"
-          style={{ padding: '8px 11px', fontSize: '0.84rem' }}
+          style={{ padding: '8px 11px', fontSize: '0.84rem', flex: 1 }}
         />
-        <select
-          value={newDocCategory}
-          onChange={(e) => setNewDocCategory(e.target.value)}
-          className="input-field"
-          style={{ width: '132px', padding: '8px', fontSize: '0.8rem' }}
-        >
-          <option value="Orden Médica">Orden Médica</option>
-          <option value="Historia Clínica">Historia Clínica</option>
-          <option value="Examen">Examen</option>
-          <option value="Resultado">Resultado</option>
-          <option value="Identificación">Identificación</option>
-          <option value="Requisito">Otro</option>
-        </select>
-        <button
-          type="submit"
-          className="btn-primary"
-          disabled={loading || !newDocName.trim()}
-          style={{ padding: '8px 11px', height: '38px' }}
-          aria-label="Añadir requisito"
-        >
-          <Plus size={16} />
-        </button>
+        <div className="checklist-add-controls">
+          <select
+            value={newDocCategory}
+            onChange={(e) => setNewDocCategory(e.target.value)}
+            className="input-field"
+            style={{ flex: 1, minWidth: '130px', padding: '8px', fontSize: '0.8rem' }}
+          >
+            <option value="Orden Médica">Orden Médica</option>
+            <option value="Historia Clínica">Historia Clínica</option>
+            <option value="Examen">Examen</option>
+            <option value="Resultado">Resultado</option>
+            <option value="Identificación">Identificación</option>
+            <option value="Requisito">Otro</option>
+          </select>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={loading || !newDocName.trim()}
+            style={{ padding: '8px 12px', height: '38px', flexShrink: 0 }}
+            aria-label="Añadir requisito"
+          >
+            <Plus size={16} />
+          </button>
+        </div>
       </form>
     </div>
   );

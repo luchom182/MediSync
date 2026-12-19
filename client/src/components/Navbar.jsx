@@ -154,16 +154,16 @@ export const Navbar = ({
 
       {/* Topbar Móvil limpia */}
       <header className="mobile-topbar">
-        <BrandLogo size={32} />
+        <BrandLogo size={28} />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
           <button
             type="button"
             onClick={onOpenCreateModal}
             className="btn-primary"
-            style={{ padding: '7px 11px', fontSize: '0.8rem' }}
+            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
           >
-            <Plus size={15} />
+            <Plus size={14} />
             <span>Nueva</span>
           </button>
 
@@ -171,10 +171,10 @@ export const Navbar = ({
             type="button"
             onClick={toggleTheme}
             className="btn-ghost"
-            style={{ padding: '7px' }}
+            style={{ padding: '6px' }}
             aria-label="Cambiar tema"
           >
-            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
           <button
@@ -183,18 +183,18 @@ export const Navbar = ({
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
             aria-label="Abrir perfil"
           >
-            {renderAvatar(32)}
+            {renderAvatar(30)}
           </button>
 
           <button
             type="button"
             onClick={logout}
             className="btn-ghost"
-            style={{ padding: '7px' }}
+            style={{ padding: '6px' }}
             title="Cerrar sesión"
             aria-label="Cerrar sesión"
           >
-            <LogOut size={16} />
+            <LogOut size={15} />
           </button>
         </div>
       </header>

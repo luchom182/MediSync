@@ -23,6 +23,7 @@ export const AuthPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [googleReady, setGoogleReady] = useState(false);
+  const googleWrapperRef = useRef(null);
   const googleButtonRef = useRef(null);
   const loginWithGoogleRef = useRef(loginWithGoogle);
   loginWithGoogleRef.current = loginWithGoogle;
@@ -97,11 +98,14 @@ export const AuthPage = () => {
           }
         });
 
+        const availableWidth = googleWrapperRef.current?.clientWidth || 280;
+        const buttonWidth = Math.max(220, Math.min(Math.floor(availableWidth), 340));
+
         btnContainer.innerHTML = '';
         gsi.renderButton(btnContainer, {
           theme: theme === 'dark' ? 'filled_black' : 'outline',
           size: 'large',
-          width: 340,
+          width: buttonWidth,
           text: 'continue_with',
           shape: 'pill',
           locale: 'es'
@@ -115,7 +119,26 @@ export const AuthPage = () => {
       }
     };
 
-    if (initGoogle()) return;
+    const handleResize = () => {
+      if (window.google?.accounts?.id && googleButtonRef.current) {
+        initGoogle();
+      }
+    };
+
+    let resizeTimer;
+    const onResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(handleResize, 200);
+    };
+    window.addEventListener('resize', onResize);
+
+    if (initGoogle()) {
+      return () => {
+        cancelled = true;
+        clearTimeout(resizeTimer);
+        window.removeEventListener('resize', onResize);
+      };
+    }
 
     const timer = setInterval(() => {
       attempts += 1;
@@ -127,6 +150,8 @@ export const AuthPage = () => {
     return () => {
       cancelled = true;
       clearInterval(timer);
+      clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
     };
   }, [hasGoogleClientId, rawGoogleClientId, theme]);
 
@@ -197,40 +222,44 @@ export const AuthPage = () => {
 
       {/* Panel Derecho: Formulario limpio */}
       <main className="auth-form-panel">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="btn-ghost"
-          style={{ position: 'absolute', top: '16px', right: '16px' }}
-          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          aria-label="Cambiar tema"
-        >
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        <div className="auth-topbar">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="btn-secondary"
+            style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            aria-label="Cambiar tema"
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
+          </button>
+        </div>
 
         <div className="auth-card">
           <div style={{ textAlign: 'center', marginBottom: '22px' }}>
             <div style={{ display: 'inline-flex', marginBottom: '12px' }}>
               <BrandLogo size={42} showWordmark={false} />
             </div>
-            <h2 className="font-serif" style={{ fontSize: '1.6rem', fontWeight: 600, color: 'var(--ink-primary)', letterSpacing: '-0.02em' }}>
+            <h2 className="font-serif" style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--ink-primary)', letterSpacing: '-0.02em' }}>
               {isLogin ? 'Bienvenido a MediSync' : 'Crea tu cuenta familiar'}
             </h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginTop: '4px' }}>
+            <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginTop: '4px' }}>
               {isLogin ? 'Accede a tus citas, exámenes y documentos clínicos.' : 'Empieza a organizar tus citas médicas en segundos.'}
             </p>
           </div>
 
           {hasGoogleClientId && (
-            <div style={{ marginBottom: '18px' }}>
+            <div ref={googleWrapperRef} style={{ width: '100%', marginBottom: '18px' }}>
               {!googleReady && (
-                <div className="skeleton" style={{ width: '100%', height: '42px', borderRadius: '9999px' }} />
+                <div className="skeleton" style={{ width: '100%', height: '44px', borderRadius: '9999px' }} />
               )}
               <div
                 ref={googleButtonRef}
                 id="googleButtonContainer"
                 style={{
                   width: '100%',
+                  minHeight: googleReady ? '44px' : 0,
                   display: googleReady ? 'flex' : 'none',
                   justifyContent: 'center',
                   alignItems: 'center'

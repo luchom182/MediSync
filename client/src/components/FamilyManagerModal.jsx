@@ -228,7 +228,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="form-row-2">
               <div>
                 <label className="field-label">Parentesco *</label>
                 <select name="parentesco" value={formData.parentesco} onChange={handleChange} className="input-field">

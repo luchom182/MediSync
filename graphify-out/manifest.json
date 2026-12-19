@@ -15,23 +15,23 @@
     "semantic_hash": ""
   },
   "client/src/components/AppointmentDetailModal.jsx": {
-    "mtime": 1797655122.7401342,
-    "ast_hash": "88d864d5b7014f5e2a3f6a5af2b0fd64",
+    "mtime": 1797655674.4999254,
+    "ast_hash": "4d3c02432d2fea03dec576f6579b02e4",
     "semantic_hash": ""
   },
   "client/src/components/CreateAppointmentModal.jsx": {
-    "mtime": 1797655122.6911702,
-    "ast_hash": "b2dc118032a3ca7cd15a79677973fa19",
+    "mtime": 1797655674.4510765,
+    "ast_hash": "1876001bcdfc096c24c81881613dca18",
     "semantic_hash": ""
   },
   "client/src/components/DocumentChecklist.jsx": {
-    "mtime": 1797655122.788044,
-    "ast_hash": "df972152b8ff50803fb995b104799265",
+    "mtime": 1797655674.551077,
+    "ast_hash": "1d548166bd6c7a3a31ace04df918968f",
     "semantic_hash": ""
   },
   "client/src/components/Navbar.jsx": {
-    "mtime": 1797654951.126429,
-    "ast_hash": "a6468d7d6b47735cc06f27c2a3368ae6",
+    "mtime": 1797655674.3948917,
+    "ast_hash": "fb9b248bdb615eabe9af328c3b966c63",
     "semantic_hash": ""
   },
   "client/src/context/AuthContext.jsx": {
@@ -45,8 +45,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/AuthPage.jsx": {
-    "mtime": 1797654951.0750957,
-    "ast_hash": "489726e5ce4734368bb7a5a87910ce50",
+    "mtime": 1797655674.3397148,
+    "ast_hash": "e0deb3f264b3e001bc1c4938c6518368",
     "semantic_hash": ""
   },
   "client/src/pages/DashboardPage.jsx": {
@@ -215,8 +215,8 @@
     "semantic_hash": ""
   },
   "client/src/components/FamilyManagerModal.jsx": {
-    "mtime": 1797655122.8424582,
-    "ast_hash": "5128c4e10e9818ad543a34ed6f7d051b",
+    "mtime": 1797655674.599989,
+    "ast_hash": "9d63b680e8eac58dd13c1d2aa6d3b37e",
     "semantic_hash": ""
   },
   "server/src/controllers/familiaresController.js": {

@@ -99,9 +99,10 @@ body {
   color: var(--ink-primary);
   font-family: var(--font-sans);
   min-height: 100vh;
+  max-width: 100%;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -333,8 +334,19 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px;
+  padding: 16px 14px 28px;
   position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.auth-topbar {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 10px;
 }
 
 .auth-card {
@@ -343,8 +355,18 @@ textarea {
   background-color: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 32px 28px;
+  padding: 24px 18px;
   box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+@media (min-width: 480px) {
+  .auth-form-panel {
+    padding: 28px 20px;
+  }
+  .auth-card {
+    padding: 32px 28px;
+  }
 }
 
 @media (min-width: 960px) {
@@ -389,17 +411,21 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 12px;
   background-color: var(--bg-canvas);
   border-bottom: 1px solid var(--border);
+  width: 100%;
+  max-width: 100%;
 }
 
 .app-main {
   flex: 1;
   width: 100%;
+  min-width: 0;
   max-width: 960px;
   margin: 0 auto;
-  padding: 20px 16px 96px;
+  padding: 16px 14px 96px;
 }
 
 .mobile-bottombar {
@@ -572,7 +598,7 @@ textarea {
    ========================================================================== */
 .pass-card {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: 68px minmax(0, 1fr);
   background-color: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -580,6 +606,12 @@ textarea {
   cursor: pointer;
   box-shadow: var(--shadow-xs);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+@media (min-width: 480px) {
+  .pass-card {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
 }
 
 .pass-card:hover {
@@ -910,7 +942,49 @@ textarea {
   to { transform: rotate(360deg); }
 }
 
-/* Grids utilitarios */
+/* Grids utilitarios responsivos */
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 480px) {
+  .form-row-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.status-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+@media (min-width: 480px) {
+  .status-grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.checklist-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.checklist-add-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (min-width: 480px) {
+  .checklist-add-form {
+    flex-direction: row;
+    align-items: center;
+  }
+  .checklist-add-controls {
+    flex-shrink: 0;
+  }
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

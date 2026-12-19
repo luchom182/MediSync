@@ -6556,7 +6556,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "client/src/pages/AuthPage.jsx",
-      "source_location": "L31",
+      "source_location": "L32",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_pages_authpage_authpage",
@@ -11529,5 +11529,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "51f3cbf2a5d97479da527e7083b98170e728d677"
+  "built_at_commit": "7dd954a152418a5d64cf8f14936a4dcbbb2743e2"
 }
