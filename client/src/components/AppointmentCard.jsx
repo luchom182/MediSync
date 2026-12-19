@@ -1,6 +1,7 @@
 import React from 'react';
-import { MapPin, Stethoscope, FileCheck2, CalendarPlus, Paperclip, AlertTriangle, Clock } from 'lucide-react';
+import { MapPin, Stethoscope, FileCheck2, CalendarPlus, Paperclip, AlertTriangle, Clock, Pill } from 'lucide-react';
 import { getAppointmentUrgency, formatDateParts, formatHourShort } from '../utils/dateUtils';
+import { getEstadoLabel } from '../utils/constants';
 
 const getStatusClass = (estado) => {
   switch (estado) {
@@ -20,6 +21,7 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
 
   const urgency = getAppointmentUrgency(cita);
   const dateParts = formatDateParts(cita.fecha);
+  const isMedicamento = cita.tipo === 'Medicamento';
   const needsUrgentDocs = urgency && urgency.daysDiff >= 0 && urgency.daysDiff <= 3 && missingDocs > 0;
   const patientColor = cita.familiar_color || 'var(--brand)';
 
@@ -46,6 +48,13 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
             ) : (
               <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', marginTop: '6px' }}>{dateParts.year}</span>
             )}
+          </>
+        ) : isMedicamento ? (
+          <>
+            <Pill size={20} color="var(--accent-warm)" />
+            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--accent-warm-ink)', marginTop: '6px', lineHeight: 1.2 }}>
+              Farmacia
+            </span>
           </>
         ) : (
           <>
@@ -78,7 +87,13 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
               </span>
             </span>
 
-            <span className="pill pill-tipo">{cita.tipo || 'Consulta'}</span>
+            <span
+              className="pill pill-tipo"
+              style={isMedicamento ? { backgroundColor: 'var(--accent-warm-soft)', color: 'var(--accent-warm-ink)' } : undefined}
+            >
+              {isMedicamento && <Pill size={11} />}
+              <span>{cita.tipo || 'Consulta'}</span>
+            </span>
 
             {urgency && (
               <span className={`pill ${urgency.pillClass}`}>{urgency.label}</span>
@@ -86,7 +101,7 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
           </div>
 
           <span className={`pill ${getStatusClass(cita.estado)}`}>
-            {cita.estado}
+            {getEstadoLabel(cita.estado, cita.tipo)}
           </span>
         </div>
 

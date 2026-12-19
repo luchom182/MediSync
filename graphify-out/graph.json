@@ -513,7 +513,7 @@
       "label": "getStatusClass()",
       "file_type": "code",
       "source_file": "client/src/components/AppointmentCard.jsx",
-      "source_location": "L5",
+      "source_location": "L6",
       "_origin": "ast",
       "id": "client_src_components_appointmentcard_getstatusclass",
       "community": 17,
@@ -524,7 +524,7 @@
       "label": "AppointmentCard",
       "file_type": "code",
       "source_file": "client/src/components/AppointmentCard.jsx",
-      "source_location": "L14",
+      "source_location": "L15",
       "_origin": "ast",
       "id": "client_src_components_appointmentcard_appointmentcard",
       "community": 17,
@@ -659,7 +659,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_createappointmentmodal",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "createappointmentmodal.jsx"
     },
@@ -670,7 +670,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "client_src_components_createappointmentmodal_createappointmentmodal",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "createappointmentmodal()"
     },
@@ -681,7 +681,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_documentchecklist",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "documentchecklist.jsx"
     },
@@ -692,7 +692,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "client_src_components_documentchecklist_allowed_types",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "allowed_types"
     },
@@ -703,7 +703,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "client_src_components_documentchecklist_documentchecklist",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "documentchecklist()"
     },
@@ -714,7 +714,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_documentsvaultview",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "documentsvaultview.jsx"
     },
@@ -725,7 +725,7 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "client_src_components_documentsvaultview_documentsvaultview",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "documentsvaultview()"
     },
@@ -736,7 +736,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_familymanagermodal",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "familymanagermodal.jsx"
     },
@@ -747,7 +747,7 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "client_src_components_familymanagermodal_empty_form",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "empty_form"
     },
@@ -758,7 +758,7 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "client_src_components_familymanagermodal_familymanagermodal",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "familymanagermodal()"
     },
@@ -769,8 +769,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_familyview",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "familyview.jsx"
     },
     {
@@ -780,8 +780,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "client_src_components_familyview_familyview",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "familyview()"
     },
     {
@@ -824,8 +824,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_components_profilemodal",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "profilemodal.jsx"
     },
     {
@@ -835,8 +835,8 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "client_src_components_profilemodal_profilemodal",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "profilemodal()"
     },
     {
@@ -846,8 +846,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_context_authcontext",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "authcontext.jsx"
     },
     {
@@ -857,8 +857,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "client_src_context_authcontext_authcontext",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "authcontext"
     },
     {
@@ -868,8 +868,8 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "client_src_context_authcontext_retry_delays_ms",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "retry_delays_ms"
     },
     {
@@ -879,8 +879,8 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "client_src_context_authcontext_waitwithsignal",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "waitwithsignal()"
     },
     {
@@ -890,8 +890,8 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "client_src_context_authcontext_authprovider",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "authprovider()"
     },
     {
@@ -956,7 +956,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_context_toastcontext",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "toastcontext.jsx"
     },
@@ -967,7 +967,7 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "client_src_context_toastcontext_toastcontext",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "toastcontext"
     },
@@ -978,7 +978,7 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "client_src_context_toastcontext_toastoverlays",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "toastoverlays()"
     },
@@ -1000,7 +1000,7 @@
       "source_location": "L155",
       "_origin": "ast",
       "id": "client_src_context_toastcontext_usetoast",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "usetoast()"
     },
@@ -1187,7 +1187,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_services_api",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "api.js"
     },
@@ -1198,7 +1198,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_services_api_api_base_url",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "api_base_url"
     },
@@ -1209,7 +1209,7 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "client_src_services_api_getauthheader",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "getauthheader()"
     },
@@ -1220,7 +1220,7 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "client_src_services_api_getheaders",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "getheaders()"
     },
@@ -1231,7 +1231,7 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "client_src_services_api_notifywaking",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "notifywaking()"
     },
@@ -1242,7 +1242,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "client_src_services_api_fetchwithmonitor",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "fetchwithmonitor()"
     },
@@ -1253,7 +1253,7 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "client_src_services_api_handleresponse",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "handleresponse()"
     },
@@ -1264,7 +1264,7 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "client_src_services_api_api",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "api"
     },
@@ -1302,10 +1302,21 @@
       "norm_label": "estados"
     },
     {
-      "label": "ESPECIALIDADES",
+      "label": "getEstadoLabel()",
       "file_type": "code",
       "source_file": "client/src/utils/constants.js",
       "source_location": "L5",
+      "_origin": "ast",
+      "id": "client_src_utils_constants_getestadolabel",
+      "community": 17,
+      "community_name": "DashboardPage.jsx",
+      "norm_label": "getestadolabel()"
+    },
+    {
+      "label": "ESPECIALIDADES",
+      "file_type": "code",
+      "source_file": "client/src/utils/constants.js",
+      "source_location": "L18",
       "_origin": "ast",
       "id": "client_src_utils_constants_especialidades",
       "community": 17,
@@ -1418,8 +1429,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_utils_formatters",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "formatters.js"
     },
     {
@@ -1429,8 +1440,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "client_src_utils_formatters_getinitials",
-      "community": 0,
-      "community_name": "DashboardPage.jsx",
+      "community": 26,
+      "community_name": "test-api.js",
       "norm_label": "getinitials()"
     },
     {
@@ -1440,7 +1451,7 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "client_src_utils_formatters_formatfilesize",
-      "community": 0,
+      "community": 17,
       "community_name": "DashboardPage.jsx",
       "norm_label": "formatfilesize()"
     },
@@ -2394,7 +2405,7 @@
       "label": "updateCita()",
       "file_type": "code",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L392",
+      "source_location": "L398",
       "_origin": "ast",
       "id": "server_src_controllers_citascontroller_updatecita",
       "community": 4,
@@ -2405,7 +2416,7 @@
       "label": "deleteCita()",
       "file_type": "code",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L515",
+      "source_location": "L521",
       "_origin": "ast",
       "id": "server_src_controllers_citascontroller_deletecita",
       "community": 4,
@@ -2419,8 +2430,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "documentoscontroller.js"
     },
     {
@@ -2430,8 +2441,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_fs",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "fs"
     },
     {
@@ -2441,8 +2452,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_query_get_run",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ query, get, run }"
     },
     {
@@ -2452,8 +2463,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_uploadmedicalfile_getmedicalfileaccess_deletemedicalfile",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{\n  uploadmedicalfile,\n  getmedicalfileaccess,\n  deletemedicalfile\n}"
     },
     {
@@ -2463,8 +2474,8 @@
       "source_location": "L8",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_positive_int_regex_checkmaxlength",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ positive_int_regex, checkmaxlength }"
     },
     {
@@ -2474,8 +2485,8 @@
       "source_location": "L14",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_getalldocumentos",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "getalldocumentos()"
     },
     {
@@ -2485,8 +2496,8 @@
       "source_location": "L118",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_findowneddocument",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "findowneddocument()"
     },
     {
@@ -2518,8 +2529,8 @@
       "source_location": "L198",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_uploaddocumentofile",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "uploaddocumentofile()"
     },
     {
@@ -2529,8 +2540,8 @@
       "source_location": "L254",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_getdocumentofileurl",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "getdocumentofileurl()"
     },
     {
@@ -2540,8 +2551,8 @@
       "source_location": "L294",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_downloaddocumentofile",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "downloaddocumentofile()"
     },
     {
@@ -2551,8 +2562,8 @@
       "source_location": "L325",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_deletedocumentofile",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "deletedocumentofile()"
     },
     {
@@ -2562,8 +2573,8 @@
       "source_location": "L357",
       "_origin": "ast",
       "id": "server_src_controllers_documentoscontroller_deletedocumento",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "deletedocumento()"
     },
     {
@@ -2661,8 +2672,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "userscontroller.js"
     },
     {
@@ -2672,8 +2683,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_bcrypt",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "bcrypt"
     },
     {
@@ -2683,8 +2694,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_jwt",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "jwt"
     },
     {
@@ -2694,8 +2705,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_get_run",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "{ get, run }"
     },
     {
@@ -2705,8 +2716,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_jwt_secret_invalidatetokenversioncache",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "{ jwt_secret, invalidatetokenversioncache }"
     },
     {
@@ -2716,8 +2727,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_checkmaxlength",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "{ checkmaxlength }"
     },
     {
@@ -2727,8 +2738,8 @@
       "source_location": "L9",
       "_origin": "ast",
       "id": "server_src_controllers_userscontroller_getprofile",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 4,
+      "community_name": "authController.js",
       "norm_label": "getprofile()"
     },
     {
@@ -2749,8 +2760,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "authmiddleware.js"
     },
     {
@@ -2760,8 +2771,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_jwt",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "jwt"
     },
     {
@@ -2771,8 +2782,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_get",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "{ get }"
     },
     {
@@ -2782,8 +2793,8 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_tokenversioncache",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "tokenversioncache"
     },
     {
@@ -2793,8 +2804,8 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_getcachedtokenversion",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "getcachedtokenversion()"
     },
     {
@@ -2804,8 +2815,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_setcachedtokenversion",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "setcachedtokenversion()"
     },
     {
@@ -2826,8 +2837,8 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "server_src_middlewares_authmiddleware_verifytoken",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 1,
+      "community_name": "get",
       "norm_label": "verifytoken()"
     },
     {
@@ -3090,8 +3101,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "documentosroutes.js"
     },
     {
@@ -3101,8 +3112,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_express",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "express"
     },
     {
@@ -3112,8 +3123,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_os",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "os"
     },
     {
@@ -3123,8 +3134,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_crypto",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "crypto"
     },
     {
@@ -3134,8 +3145,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_multer",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "multer"
     },
     {
@@ -3145,8 +3156,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_router",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "router"
     },
     {
@@ -3156,8 +3167,8 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_getalldocumentos_toggledocumento_uploaddocumentofile_getdocumentofileurl_downloaddocumentofile_deletedocumentofile_deletedocumento",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{\n  getalldocumentos,\n  toggledocumento,\n  uploaddocumentofile,\n  getdocumentofileurl,\n  downloaddocumentofile,\n  deletedocumentofile,\n  deletedocumento\n}"
     },
     {
@@ -3167,8 +3178,8 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_verifytoken",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ verifytoken }"
     },
     {
@@ -3178,8 +3189,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_validatenumericid",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ validatenumericid }"
     },
     {
@@ -3189,8 +3200,8 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_createratelimiter_nostoreheader",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ createratelimiter, nostoreheader }"
     },
     {
@@ -3200,8 +3211,8 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_allowed_mime_types_max_file_size_bytes",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "{ allowed_mime_types, max_file_size_bytes }"
     },
     {
@@ -3211,8 +3222,8 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_uploadlimiter",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "uploadlimiter"
     },
     {
@@ -3222,8 +3233,8 @@
       "source_location": "L26",
       "_origin": "ast",
       "id": "server_src_routes_documentosroutes_upload",
-      "community": 6,
-      "community_name": "app.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "upload"
     },
     {
@@ -3299,8 +3310,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "usersroutes.js"
     },
     {
@@ -3310,8 +3321,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_express",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "express"
     },
     {
@@ -3321,8 +3332,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_router",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "router"
     },
     {
@@ -3332,8 +3343,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_getprofile_updateprofile",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "{ getprofile, updateprofile }"
     },
     {
@@ -3343,8 +3354,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_verifytoken",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "{ verifytoken }"
     },
     {
@@ -3354,8 +3365,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_createratelimiter",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "{ createratelimiter }"
     },
     {
@@ -3365,8 +3376,8 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "server_src_routes_usersroutes_profileupdatelimiter",
-      "community": 19,
-      "community_name": "authMiddleware.js",
+      "community": 6,
+      "community_name": "app.js",
       "norm_label": "profileupdatelimiter"
     },
     {
@@ -3596,8 +3607,8 @@
       "source_location": "L83",
       "_origin": "ast",
       "id": "server_src_services_storageservice_resolvesafelocalpath",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "resolvesafelocalpath()"
     },
     {
@@ -3629,8 +3640,8 @@
       "source_location": "L185",
       "_origin": "ast",
       "id": "server_src_services_storageservice_getmedicalfileaccess",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "getmedicalfileaccess()"
     },
     {
@@ -3651,8 +3662,8 @@
       "source_location": "L249",
       "_origin": "ast",
       "id": "server_src_services_storageservice_deletemedicalfile",
-      "community": 4,
-      "community_name": "authController.js",
+      "community": 9,
+      "community_name": "ErrorBoundary",
       "norm_label": "deletemedicalfile()"
     },
     {
@@ -4888,7 +4899,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/components/AppointmentCard.jsx",
-      "source_location": "L14",
+      "source_location": "L15",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentcard",
@@ -4899,11 +4910,35 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/components/AppointmentCard.jsx",
-      "source_location": "L5",
+      "source_location": "L6",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentcard",
       "target": "client_src_components_appointmentcard_getstatusclass",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/components/AppointmentCard.jsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_appointmentcard",
+      "target": "client_src_utils_constants",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/components/AppointmentCard.jsx",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_appointmentcard",
+      "target": "client_src_utils_constants_getestadolabel",
       "confidence_score": 1.0
     },
     {
@@ -5152,6 +5187,18 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentdetailmodal",
+      "target": "client_src_utils_constants_getestadolabel",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/components/AppointmentDetailModal.jsx",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_appointmentdetailmodal",
       "target": "client_src_utils_constants_tipos",
       "confidence_score": 1.0
     },
@@ -5233,7 +5280,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/AppointmentDetailModal.jsx",
-      "source_location": "L315",
+      "source_location": "L318",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentdetailmodal_appointmentdetailmodal",
@@ -5245,7 +5292,19 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/AppointmentDetailModal.jsx",
-      "source_location": "L219",
+      "source_location": "L137",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_components_appointmentdetailmodal_appointmentdetailmodal",
+      "target": "client_src_utils_constants_getestadolabel"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "client/src/components/AppointmentDetailModal.jsx",
+      "source_location": "L220",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentdetailmodal_appointmentdetailmodal",
@@ -5257,7 +5316,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/components/AppointmentDetailModal.jsx",
-      "source_location": "L208",
+      "source_location": "L209",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_components_appointmentdetailmodal_appointmentdetailmodal",
@@ -6789,7 +6848,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/pages/DashboardPage.jsx",
-      "source_location": "L285",
+      "source_location": "L288",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_pages_dashboardpage_dashboardpage",
@@ -6801,7 +6860,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/pages/DashboardPage.jsx",
-      "source_location": "L341",
+      "source_location": "L344",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_pages_dashboardpage_dashboardpage",
@@ -6813,7 +6872,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/pages/DashboardPage.jsx",
-      "source_location": "L286",
+      "source_location": "L289",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_pages_dashboardpage_dashboardpage",
@@ -6825,7 +6884,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "client/src/pages/DashboardPage.jsx",
-      "source_location": "L251",
+      "source_location": "L254",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_pages_dashboardpage_dashboardpage",
@@ -6936,7 +6995,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "client/src/utils/constants.js",
-      "source_location": "L5",
+      "source_location": "L18",
       "weight": 1.0,
       "_origin": "ast",
       "source": "client_src_utils_constants",
@@ -6952,6 +7011,17 @@
       "_origin": "ast",
       "source": "client_src_utils_constants",
       "target": "client_src_utils_constants_estados",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "client/src/utils/constants.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "client_src_utils_constants",
+      "target": "client_src_utils_constants_getestadolabel",
       "confidence_score": 1.0
     },
     {
@@ -8001,7 +8071,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L373",
+      "source_location": "L379",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_createcita",
@@ -8013,7 +8083,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L525",
+      "source_location": "L531",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_deletecita",
@@ -8049,7 +8119,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L496",
+      "source_location": "L502",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -8193,7 +8263,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L520",
+      "source_location": "L526",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_deletecita",
@@ -8217,7 +8287,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L397",
+      "source_location": "L403",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -8481,7 +8551,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L528",
+      "source_location": "L534",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_deletecita",
@@ -8493,7 +8563,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L474",
+      "source_location": "L480",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -9081,7 +9151,7 @@
       "relation": "indirect_call",
       "confidence": "INFERRED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L542",
+      "source_location": "L548",
       "weight": 1.0,
       "_origin": "ast",
       "context": "collection",
@@ -9093,7 +9163,7 @@
       "relation": "indirect_call",
       "confidence": "INFERRED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L544",
+      "source_location": "L550",
       "weight": 1.0,
       "_origin": "ast",
       "context": "collection",
@@ -9138,7 +9208,7 @@
       "relation": "indirect_call",
       "confidence": "INFERRED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L541",
+      "source_location": "L547",
       "weight": 1.0,
       "_origin": "ast",
       "context": "collection",
@@ -9150,7 +9220,7 @@
       "relation": "indirect_call",
       "confidence": "INFERRED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L540",
+      "source_location": "L546",
       "weight": 1.0,
       "_origin": "ast",
       "context": "collection",
@@ -9184,7 +9254,7 @@
       "relation": "indirect_call",
       "confidence": "INFERRED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L543",
+      "source_location": "L549",
       "weight": 1.0,
       "_origin": "ast",
       "context": "collection",
@@ -9316,7 +9386,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L405",
+      "source_location": "L411",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -9340,7 +9410,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L410",
+      "source_location": "L416",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -9351,7 +9421,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L382",
+      "source_location": "L388",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_createcita",
@@ -9399,7 +9469,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L505",
+      "source_location": "L511",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -9460,7 +9530,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L451",
+      "source_location": "L457",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_updatecita",
@@ -9484,7 +9554,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "server/src/controllers/citasController.js",
-      "source_location": "L526",
+      "source_location": "L532",
       "weight": 1.0,
       "_origin": "ast",
       "source": "server_src_controllers_citascontroller_deletecita",
@@ -12112,5 +12182,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "009658a54fed03ca1d8ae9d2cf21ccef85cbc383"
+  "built_at_commit": "5f079bda8dabc7a3bf4ebf8dd189d05ee1a35b86"
 }

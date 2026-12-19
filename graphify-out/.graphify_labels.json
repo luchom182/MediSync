@@ -1,5 +1,4 @@
 {
-  "0": "DashboardPage.jsx",
   "1": "get",
   "2": "dependencies",
   "3": "client/package.json",
@@ -18,7 +17,6 @@
   "16": "vite.config.js",
   "17": "DashboardPage.jsx",
   "18": "Reglas de Evaluación Multi-Agente (Harness Reviewers) para MediSync",
-  "19": "authMiddleware.js",
   "20": "test-api.js",
   "21": "calendarService.js",
   "25": "☁️ Guía de Despliegue Gratuito y Gestión de Archivos (Fotos & PDFs) - MediSync",

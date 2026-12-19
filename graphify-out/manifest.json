@@ -10,18 +10,18 @@
     "semantic_hash": ""
   },
   "client/src/components/AppointmentCard.jsx": {
-    "mtime": 1797693192.9843457,
-    "ast_hash": "da9901ba20ba37f4f2698a61c3b99eb8",
+    "mtime": 1797698857.2464273,
+    "ast_hash": "174fe0eb89bc954d51863df457f71a88",
     "semantic_hash": ""
   },
   "client/src/components/AppointmentDetailModal.jsx": {
-    "mtime": 1797693328.170532,
-    "ast_hash": "e41d33dfd3d2607fae7423b33b20fcf8",
+    "mtime": 1797698857.310088,
+    "ast_hash": "0ba2e0af80b53fc807c131da93f24753",
     "semantic_hash": ""
   },
   "client/src/components/CreateAppointmentModal.jsx": {
-    "mtime": 1797693260.76137,
-    "ast_hash": "5a78b3eea30df42c50b4185e06262b45",
+    "mtime": 1797698857.2727113,
+    "ast_hash": "2c28edb78ce74845fe66dd9fbb6252d2",
     "semantic_hash": ""
   },
   "client/src/components/DocumentChecklist.jsx": {
@@ -50,8 +50,8 @@
     "semantic_hash": ""
   },
   "client/src/pages/DashboardPage.jsx": {
-    "mtime": 1797693328.2057557,
-    "ast_hash": "4b8f61590cc6721e47f8ce04b8dc94dd",
+    "mtime": 1797698857.3489733,
+    "ast_hash": "2efa61be6cb34a3d05e4f0ff77a018b7",
     "semantic_hash": ""
   },
   "client/src/services/api.js": {
@@ -85,8 +85,8 @@
     "semantic_hash": ""
   },
   "server/src/controllers/citasController.js": {
-    "mtime": 1797693232.7518237,
-    "ast_hash": "50c4148fc27f23f41853ec9a25adae20",
+    "mtime": 1797698795.0186615,
+    "ast_hash": "29c9c44cc6aa85594c244e613fac5355",
     "semantic_hash": ""
   },
   "server/src/controllers/documentosController.js": {
@@ -300,8 +300,8 @@
     "semantic_hash": ""
   },
   "client/src/utils/constants.js": {
-    "mtime": 1797693137.239462,
-    "ast_hash": "c3cd4af97a717811a6571d351e9c41e3",
+    "mtime": 1797698857.2153552,
+    "ast_hash": "fc441a29cf242a2fa11e3adc9e8b8ffd",
     "semantic_hash": ""
   },
   "client/src/utils/formatters.js": {
@@ -312,6 +312,11 @@
   "server/supabase/migrations/004_vault_partial_index.sql": {
     "mtime": 1797693232.8053536,
     "ast_hash": "93e695974b4631ddaee8cd7c5b6abd68",
+    "semantic_hash": ""
+  },
+  "server/supabase/migrations/005_medicamento_tipo.sql": {
+    "mtime": 1797698794.9602516,
+    "ast_hash": "39910ffa4fa88514f98588b2fc0c1acd",
     "semantic_hash": ""
   }
 }

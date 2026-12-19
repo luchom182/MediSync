@@ -4,7 +4,7 @@ import { Navbar } from '../components/Navbar';
 import { AppointmentCard } from '../components/AppointmentCard';
 import { api } from '../services/api';
 import { formatDateParts, formatHourShort, getAppointmentUrgency, getLocalTodayYmd } from '../utils/dateUtils';
-import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope } from 'lucide-react';
+import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope, Pill } from 'lucide-react';
 
 const CalendarView = lazy(() => import('../components/CalendarView').then((m) => ({ default: m.CalendarView })));
 const FamilyView = lazy(() => import('../components/FamilyView').then((m) => ({ default: m.FamilyView })));
@@ -243,7 +243,10 @@ export const DashboardPage = () => {
     const porAgendar = patientScopedCitas.filter((c) => c.estado === 'Por agendar').length;
     const completadas = patientScopedCitas.filter((c) => c.estado === 'Completada').length;
     const adjuntos = patientScopedCitas.reduce((acc, c) => acc + (Number(c.archivos_adjuntos) || 0), 0);
-    return { pendientes, porAgendar, completadas, adjuntos };
+    const medicamentosPendientes = patientScopedCitas.filter(
+      (c) => c.tipo === 'Medicamento' && (c.estado === 'Pendiente' || c.estado === 'Por agendar')
+    ).length;
+    return { pendientes, porAgendar, completadas, adjuntos, medicamentosPendientes };
   }, [patientScopedCitas]);
 
   // Próxima cita destacada (Hero Card usando fecha local, sin desfase UTC tras las 7pm)
@@ -423,6 +426,44 @@ export const DashboardPage = () => {
               </button>
             </div>
 
+            {/* Alerta rápida de medicamentos pendientes de entrega */}
+            {!loading && stats.medicamentosPendientes > 0 && (
+              <div
+                className="surface-card"
+                style={{
+                  marginBottom: '18px',
+                  padding: '12px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  backgroundColor: 'var(--accent-warm-soft)',
+                  borderColor: 'var(--accent-warm)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-warm-ink)', fontSize: '0.86rem', fontWeight: 700 }}>
+                  <Pill size={17} style={{ flexShrink: 0 }} />
+                  <span>
+                    {stats.medicamentosPendientes === 1
+                      ? 'Tienes 1 medicamento pendiente de entrega'
+                      : `Tienes ${stats.medicamentosPendientes} medicamentos pendientes de entrega`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTypeFilter('Medicamento');
+                    setSelectedStatusFilter('Activas');
+                  }}
+                  className="btn-secondary"
+                  style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                >
+                  Ver medicamentos
+                </button>
+              </div>
+            )}
+
             {/* Buscador + Filtros */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -450,6 +491,7 @@ export const DashboardPage = () => {
                   <option value="Examen">Exámenes</option>
                   <option value="Control">Controles</option>
                   <option value="Procedimiento">Procedimientos</option>
+                  <option value="Medicamento">Medicamentos</option>
                 </select>
               </div>
 

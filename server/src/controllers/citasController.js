@@ -9,7 +9,7 @@ const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
 const MAX_PAGE_LIMIT = 200;
 const MAX_DOCS_PER_CITA = 30;
 const VALID_ESTADOS = ['Por agendar', 'Pendiente', 'Completada', 'Cancelada'];
-const VALID_TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
+const VALID_TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento', 'Medicamento'];
 
 // Solo generar URL de Google Calendar para citas Pendientes con fecha y hora definidas
 const getCalendarUrlForCita = (cita) => {
@@ -237,8 +237,8 @@ const createCita = async (req, res, next) => {
     ]);
     if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
 
-    // Si NO está en 'Por agendar', exigir fecha, hora y lugar
-    if (cleanEstado !== 'Por agendar') {
+    // Si NO está en 'Por agendar' ni es un 'Medicamento', exigir fecha, hora y lugar
+    if (cleanEstado !== 'Por agendar' && cleanTipo !== 'Medicamento') {
       if (!cleanFecha || !cleanHora || !cleanLugar) {
         return res.status(400).json({
           success: false,
@@ -338,18 +338,24 @@ const createCita = async (req, res, next) => {
     const citaId = result.lastID;
 
     // Generar checklist predeterminado según tipo de cita
-    const defaultDocs = cleanTipo === 'Examen'
+    const defaultDocs = cleanTipo === 'Medicamento'
       ? [
           { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
-          { nombre: 'Orden Médica / Autorización EPS', categoria: 'Orden Médica' },
-          { nombre: 'Resultados del Examen', categoria: 'Resultado' }
+          { nombre: 'Fórmula Médica', categoria: 'Fórmula Médica' },
+          { nombre: 'Autorización EPS / Comprobante de Entrega', categoria: 'Orden Médica' }
         ]
-      : [
-          { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
-          { nombre: 'Orden Médica o Remisión', categoria: 'Orden Médica' },
-          { nombre: 'Exámenes o Laboratorios Previos', categoria: 'Examen' },
-          { nombre: 'Historia Clínica / Resumen', categoria: 'Historia Clínica' }
-        ];
+      : cleanTipo === 'Examen'
+        ? [
+            { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
+            { nombre: 'Orden Médica / Autorización EPS', categoria: 'Orden Médica' },
+            { nombre: 'Resultados del Examen', categoria: 'Resultado' }
+          ]
+        : [
+            { nombre: 'Documento de Identificación (Cédula / TI)', categoria: 'Identificación' },
+            { nombre: 'Orden Médica o Remisión', categoria: 'Orden Médica' },
+            { nombre: 'Exámenes o Laboratorios Previos', categoria: 'Examen' },
+            { nombre: 'Historia Clínica / Resumen', categoria: 'Historia Clínica' }
+          ];
 
     const docsToInsert = customDocs && customDocs.length > 0 ? customDocs : defaultDocs;
 
@@ -457,7 +463,7 @@ const updateCita = async (req, res, next) => {
     ]);
     if (updateLengthErr) return res.status(400).json({ success: false, error: updateLengthErr });
 
-    if (newEstado !== 'Por agendar' && (!nextFecha || !nextHora || !nextLugar)) {
+    if (newEstado !== 'Por agendar' && nextTipo !== 'Medicamento' && (!nextFecha || !nextHora || !nextLugar)) {
       return res.status(400).json({
         success: false,
         error: 'Fecha, hora y lugar son obligatorios cuando la cita no está "Por agendar".'

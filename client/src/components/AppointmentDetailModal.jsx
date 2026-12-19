@@ -4,7 +4,7 @@ import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { formatDateParts, formatHourShort } from '../utils/dateUtils';
-import { TIPOS, ESTADOS, ESPECIALIDADES } from '../utils/constants';
+import { TIPOS, ESTADOS, ESPECIALIDADES, getEstadoLabel } from '../utils/constants';
 
 const buildEditForm = (c) => ({
   familiar_id: c.familiar_id ? String(c.familiar_id) : '',
@@ -124,7 +124,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
   if (!isOpen) return null;
 
   const handleStatusChange = async (newEstado) => {
-    if (newEstado !== 'Por agendar' && (!citaDetail?.fecha || !citaDetail?.hora || !citaDetail?.lugar)) {
+    const isMedicamento = citaDetail?.tipo === 'Medicamento';
+    if (newEstado !== 'Por agendar' && !isMedicamento && (!citaDetail?.fecha || !citaDetail?.hora || !citaDetail?.lugar)) {
       setEditForm((prev) => ({ ...prev, estado: newEstado }));
       setIsEditing(true);
       showToast('Completa fecha, hora y lugar para pasar esta cita a programada.', 'info');
@@ -133,7 +134,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
     try {
       const res = await api.put(`/citas/${citaId}`, { estado: newEstado });
-      showToast(`Estado actualizado a ${newEstado}.`, 'success');
+      showToast(`Estado actualizado a ${getEstadoLabel(newEstado, citaDetail?.tipo)}.`, 'success');
       if (res.success && res.cita) {
         setCitaDetail(res.cita);
         setEditForm(buildEditForm(res.cita));
@@ -218,6 +219,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
   const dateParts = formatDateParts(citaDetail?.fecha);
   const isEditPorAgendar = editForm.estado === 'Por agendar';
+  const isEditOptionalSchedule = isEditPorAgendar || editForm.tipo === 'Medicamento';
+  const isDetailMedicamento = citaDetail?.tipo === 'Medicamento';
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -283,7 +286,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                   className="input-field"
                 >
                   {ESTADOS.map((st) => (
-                    <option key={st} value={st}>{st}</option>
+                    <option key={st} value={st}>{getEstadoLabel(st, editForm.tipo)}</option>
                   ))}
                 </select>
               </div>
@@ -332,22 +335,22 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">Fecha {isEditPorAgendar ? '(opcional)' : '*'}</label>
+                <label className="field-label">Fecha {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
                 <input
                   type="date"
                   value={editForm.fecha}
                   onChange={(e) => setEditForm({ ...editForm, fecha: e.target.value })}
-                  required={!isEditPorAgendar}
+                  required={!isEditOptionalSchedule}
                   className="input-field tabular-nums"
                 />
               </div>
               <div>
-                <label className="field-label">Hora {isEditPorAgendar ? '(opcional)' : '*'}</label>
+                <label className="field-label">Hora {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
                 <input
                   type="time"
                   value={editForm.hora}
                   onChange={(e) => setEditForm({ ...editForm, hora: e.target.value })}
-                  required={!isEditPorAgendar}
+                  required={!isEditOptionalSchedule}
                   className="input-field tabular-nums"
                 />
               </div>
@@ -355,7 +358,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">Médico / Especialista</label>
+                <label className="field-label">{editForm.tipo === 'Medicamento' ? 'Médico que formula' : 'Médico / Especialista'}</label>
                 <input
                   type="text"
                   value={editForm.doctor}
@@ -364,12 +367,14 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 />
               </div>
               <div>
-                <label className="field-label">Lugar / Clínica {isEditPorAgendar ? '(opcional)' : '*'}</label>
+                <label className="field-label">
+                  {editForm.tipo === 'Medicamento' ? 'Farmacia / Dispensario (opcional)' : `Lugar / Clínica ${isEditPorAgendar ? '(opcional)' : '*'}`}
+                </label>
                 <input
                   type="text"
                   value={editForm.lugar}
                   onChange={(e) => setEditForm({ ...editForm, lugar: e.target.value })}
-                  required={!isEditPorAgendar}
+                  required={!isEditOptionalSchedule}
                   className="input-field"
                 />
               </div>
@@ -442,7 +447,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                         transition: 'all 0.15s ease'
                       }}
                     >
-                      {st}
+                      {getEstadoLabel(st, citaDetail.tipo)}
                     </button>
                   );
                 })}
@@ -477,7 +482,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--ink-primary)' }}>
                 <MapPin size={15} color="var(--accent-warm)" />
-                <span>Lugar: <strong>{citaDetail.lugar || 'Por definir'}</strong></span>
+                <span>{isDetailMedicamento ? 'Farmacia' : 'Lugar'}: <strong>{citaDetail.lugar || 'Por definir'}</strong></span>
               </div>
               {citaDetail.notas && (
                 <div style={{ marginTop: '4px', paddingTop: '8px', borderTop: '1px dashed var(--border-strong)', color: 'var(--ink-secondary)', fontSize: '0.83rem' }}>

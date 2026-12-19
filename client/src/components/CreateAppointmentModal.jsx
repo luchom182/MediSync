@@ -44,9 +44,24 @@ export const CreateAppointmentModal = ({
   if (!isOpen) return null;
 
   const isPorAgendar = formData.estado === 'Por agendar';
+  const isMedicamento = formData.tipo === 'Medicamento';
+  const isOptionalSchedule = isPorAgendar || isMedicamento;
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'tipo') {
+      setFormData((prev) => ({
+        ...prev,
+        tipo: value,
+        especialidad: value === 'Medicamento' && prev.especialidad === 'Medicina General'
+          ? 'Farmacia / Medicación'
+          : prev.especialidad,
+        fecha: value === 'Medicamento' ? '' : prev.fecha,
+        hora: value === 'Medicamento' ? '' : prev.hora
+      }));
+      return;
+    }
+    setFormData({ ...formData, [name]: value });
   };
 
   const handleSubmit = async (e) => {
@@ -58,14 +73,18 @@ export const CreateAppointmentModal = ({
       const payload = {
         ...formData,
         familiar_id: formData.familiar_id ? parseInt(formData.familiar_id, 10) : null,
-        fecha: isPorAgendar ? (formData.fecha || '') : formData.fecha,
-        hora: isPorAgendar ? (formData.hora || '') : formData.hora
+        fecha: isOptionalSchedule ? (formData.fecha || '') : formData.fecha,
+        hora: isOptionalSchedule ? (formData.hora || '') : formData.hora
       };
 
       const res = await api.post('/citas', payload);
       if (res.success) {
         showToast(
-          isPorAgendar ? 'Orden guardada en "Por agendar".' : 'Cita agendada con lista de requisitos.',
+          isMedicamento
+            ? 'Medicamento registrado para seguimiento de entrega.'
+            : isPorAgendar
+              ? 'Orden guardada en "Por agendar".'
+              : 'Cita agendada con lista de requisitos.',
           'success'
         );
         onSuccess(res.cita);
@@ -132,7 +151,7 @@ export const CreateAppointmentModal = ({
                 boxShadow: !isPorAgendar ? 'var(--shadow-xs)' : 'none'
               }}
             >
-              Con fecha asignada
+              {isMedicamento ? 'Pendiente de entrega' : 'Con fecha asignada'}
             </button>
             <button
               type="button"
@@ -149,7 +168,7 @@ export const CreateAppointmentModal = ({
                 boxShadow: isPorAgendar ? 'var(--shadow-xs)' : 'none'
               }}
             >
-              Por agendar (sin fecha aún)
+              {isMedicamento ? 'Por reclamar (sin fecha)' : 'Por agendar (sin fecha aún)'}
             </button>
           </div>
 
@@ -198,11 +217,11 @@ export const CreateAppointmentModal = ({
           </div>
 
           <div>
-            <label className="field-label">Título o motivo *</label>
+            <label className="field-label">{isMedicamento ? 'Nombre del medicamento *' : 'Título o motivo *'}</label>
             <input
               type="text"
               name="titulo"
-              placeholder="Ej: Control Neurocirugía nivel 3 o Radiografía de columna"
+              placeholder={isMedicamento ? 'Ej: Furoato de Fluticasona spray nasal' : 'Ej: Control Neurocirugía nivel 3 o Radiografía de columna'}
               value={formData.titulo}
               onChange={handleChange}
               required
@@ -213,24 +232,24 @@ export const CreateAppointmentModal = ({
           {!isPorAgendar && (
             <div className="form-row-2">
               <div>
-                <label className="field-label">Fecha *</label>
+                <label className="field-label">Fecha {isMedicamento ? '(opcional)' : '*'}</label>
                 <input
                   type="date"
                   name="fecha"
                   value={formData.fecha}
                   onChange={handleChange}
-                  required={!isPorAgendar}
+                  required={!isOptionalSchedule}
                   className="input-field tabular-nums"
                 />
               </div>
               <div>
-                <label className="field-label">Hora *</label>
+                <label className="field-label">Hora {isMedicamento ? '(opcional)' : '*'}</label>
                 <input
                   type="time"
                   name="hora"
                   value={formData.hora}
                   onChange={handleChange}
-                  required={!isPorAgendar}
+                  required={!isOptionalSchedule}
                   className="input-field tabular-nums"
                 />
               </div>
@@ -239,7 +258,9 @@ export const CreateAppointmentModal = ({
 
           <div className="form-row-2">
             <div>
-              <label className="field-label">Médico / Especialista {isPorAgendar ? '(opcional)' : ''}</label>
+              <label className="field-label">
+                {isMedicamento ? 'Médico que formula (opcional)' : `Médico / Especialista ${isPorAgendar ? '(opcional)' : ''}`}
+              </label>
               <input
                 type="text"
                 name="doctor"
@@ -250,14 +271,16 @@ export const CreateAppointmentModal = ({
               />
             </div>
             <div>
-              <label className="field-label">Lugar / Clínica {isPorAgendar ? '(opcional)' : '*'}</label>
+              <label className="field-label">
+                {isMedicamento ? 'Farmacia / Dispensario (opcional)' : `Lugar / Clínica ${isPorAgendar ? '(opcional)' : '*'}`}
+              </label>
               <input
                 type="text"
                 name="lugar"
-                placeholder="Ej: Clínica de Occidente"
+                placeholder={isMedicamento ? 'Ej: Helpharma, Cruz Verde...' : 'Ej: Clínica de Occidente'}
                 value={formData.lugar}
                 onChange={handleChange}
-                required={!isPorAgendar}
+                required={!isOptionalSchedule}
                 className="input-field"
               />
             </div>
@@ -280,7 +303,7 @@ export const CreateAppointmentModal = ({
               Cancelar
             </button>
             <button type="submit" disabled={loading} className="btn-primary" style={{ flex: 1 }}>
-              {loading ? 'Guardando...' : isPorAgendar ? 'Guardar por agendar' : 'Agendar cita'}
+              {loading ? 'Guardando...' : isMedicamento ? 'Guardar medicamento' : isPorAgendar ? 'Guardar por agendar' : 'Agendar cita'}
             </button>
           </div>
         </form>
