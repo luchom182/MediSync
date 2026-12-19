@@ -4,7 +4,7 @@ import { Navbar } from '../components/Navbar';
 import { AppointmentCard } from '../components/AppointmentCard';
 import { api } from '../services/api';
 import { formatDateParts, formatHourShort, getAppointmentUrgency, getLocalTodayYmd } from '../utils/dateUtils';
-import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope, Pill } from 'lucide-react';
+import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope, Pill, X } from 'lucide-react';
 
 const CalendarView = lazy(() => import('../components/CalendarView').then((m) => ({ default: m.CalendarView })));
 const FamilyView = lazy(() => import('../components/FamilyView').then((m) => ({ default: m.FamilyView })));
@@ -66,6 +66,7 @@ export const DashboardPage = () => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [selectedCitaId, setSelectedCitaId] = useState(null);
   const [vaultRefreshKey, setVaultRefreshKey] = useState(0);
+  const [cachedVault, setCachedVault] = useState(null);
 
   const fetchFamiliares = useCallback(async () => {
     try {
@@ -237,15 +238,22 @@ export const DashboardPage = () => {
     return citas.filter((c) => String(c.familiar_id) === String(selectedFamiliarFilter));
   }, [citas, selectedFamiliarFilter]);
 
-  // Métricas exactas del ámbito seleccionado
+  // Métricas exactas del ámbito seleccionado en un solo recorrido
   const stats = useMemo(() => {
-    const pendientes = patientScopedCitas.filter((c) => c.estado === 'Pendiente').length;
-    const porAgendar = patientScopedCitas.filter((c) => c.estado === 'Por agendar').length;
-    const completadas = patientScopedCitas.filter((c) => c.estado === 'Completada').length;
-    const adjuntos = patientScopedCitas.reduce((acc, c) => acc + (Number(c.archivos_adjuntos) || 0), 0);
-    const medicamentosPendientes = patientScopedCitas.filter(
-      (c) => c.tipo === 'Medicamento' && (c.estado === 'Pendiente' || c.estado === 'Por agendar')
-    ).length;
+    let pendientes = 0;
+    let porAgendar = 0;
+    let completadas = 0;
+    let adjuntos = 0;
+    let medicamentosPendientes = 0;
+    for (const c of patientScopedCitas) {
+      if (c.estado === 'Pendiente') pendientes += 1;
+      else if (c.estado === 'Por agendar') porAgendar += 1;
+      else if (c.estado === 'Completada') completadas += 1;
+      adjuntos += Number(c.archivos_adjuntos) || 0;
+      if (c.tipo === 'Medicamento' && (c.estado === 'Pendiente' || c.estado === 'Por agendar')) {
+        medicamentosPendientes += 1;
+      }
+    }
     return { pendientes, porAgendar, completadas, adjuntos, medicamentosPendientes };
   }, [patientScopedCitas]);
 
@@ -278,15 +286,31 @@ export const DashboardPage = () => {
     });
   }, [patientScopedCitas, selectedStatusFilter, selectedTypeFilter, deferredSearchQuery]);
 
-  const navCounts = useMemo(() => ({
-    agenda: citas.filter((c) => c.estado === 'Pendiente' || c.estado === 'Por agendar').length,
-    familia: familiares.length,
-    documentos: citas.reduce((acc, c) => acc + (Number(c.archivos_adjuntos) || 0), 0)
-  }), [citas, familiares]);
+  const navCounts = useMemo(() => {
+    let agenda = 0;
+    let documentos = 0;
+    for (const c of citas) {
+      if (c.estado === 'Pendiente' || c.estado === 'Por agendar') agenda += 1;
+      documentos += Number(c.archivos_adjuntos) || 0;
+    }
+    return { agenda, familia: familiares.length, documentos };
+  }, [citas, familiares]);
 
   const firstName = (user?.nombre || 'Bienvenido').split(' ')[0];
-  const heroDate = formatDateParts(nextUpcomingCita?.fecha);
-  const heroUrgency = getAppointmentUrgency(nextUpcomingCita);
+  const heroDate = useMemo(() => formatDateParts(nextUpcomingCita?.fecha), [nextUpcomingCita?.fecha]);
+  const heroUrgency = useMemo(() => getAppointmentUrgency(nextUpcomingCita), [nextUpcomingCita]);
+  const hasActiveFilters =
+    selectedStatusFilter !== 'Todas' ||
+    selectedTypeFilter !== 'Todos' ||
+    selectedFamiliarFilter !== 'todos' ||
+    searchQuery.trim() !== '';
+
+  const handleResetFilters = useCallback(() => {
+    setSelectedStatusFilter('Todas');
+    setSelectedTypeFilter('Todos');
+    setSelectedFamiliarFilter('todos');
+    setSearchQuery('');
+  }, []);
 
   return (
     <div className="app-shell">
@@ -315,16 +339,27 @@ export const DashboardPage = () => {
                 className="btn-primary"
               >
                 <Plus size={16} />
-                <span>Nueva cita</span>
+                <span>Nuevo registro</span>
               </button>
             </div>
 
             {/* Hero Próxima Cita */}
             {!loading && nextUpcomingCita && (
-              <section className="hero-pass" onClick={() => setSelectedCitaId(nextUpcomingCita.id)}>
+              <section
+                role="button"
+                tabIndex={0}
+                className="hero-pass"
+                onClick={() => setSelectedCitaId(nextUpcomingCita.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedCitaId(nextUpcomingCita.id);
+                  }
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#E5B687' }}>
-                    Próxima cita {heroUrgency ? `· ${heroUrgency.label}` : ''}
+                    {nextUpcomingCita.tipo === 'Medicamento' ? 'Próxima entrega' : 'Próxima cita'} {heroUrgency ? `· ${heroUrgency.label}` : ''}
                   </span>
                   <span style={{ fontSize: '0.76rem', fontWeight: 600, padding: '3px 10px', borderRadius: '999px', backgroundColor: 'rgba(247,245,240,0.14)' }}>
                     {nextUpcomingCita.familiar_nombre
@@ -371,7 +406,8 @@ export const DashboardPage = () => {
             <div className="stats-grid" style={{ marginBottom: '20px' }}>
               <button
                 type="button"
-                className="surface-card interactive"
+                className={`surface-card interactive ${selectedStatusFilter === 'Pendiente' ? 'stat-card-active' : ''}`}
+                aria-pressed={selectedStatusFilter === 'Pendiente'}
                 onClick={() => setSelectedStatusFilter('Pendiente')}
                 style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -385,7 +421,8 @@ export const DashboardPage = () => {
 
               <button
                 type="button"
-                className="surface-card interactive"
+                className={`surface-card interactive ${selectedStatusFilter === 'Por agendar' ? 'stat-card-active' : ''}`}
+                aria-pressed={selectedStatusFilter === 'Por agendar'}
                 onClick={() => setSelectedStatusFilter('Por agendar')}
                 style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -399,7 +436,8 @@ export const DashboardPage = () => {
 
               <button
                 type="button"
-                className="surface-card interactive"
+                className={`surface-card interactive ${selectedStatusFilter === 'Completada' ? 'stat-card-active' : ''}`}
+                aria-pressed={selectedStatusFilter === 'Completada'}
                 onClick={() => setSelectedStatusFilter('Completada')}
                 style={{ padding: '14px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -453,13 +491,17 @@ export const DashboardPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedTypeFilter('Medicamento');
-                    setSelectedStatusFilter('Activas');
+                    if (selectedTypeFilter === 'Medicamento') {
+                      setSelectedTypeFilter('Todos');
+                    } else {
+                      setSelectedTypeFilter('Medicamento');
+                      setSelectedStatusFilter('Activas');
+                    }
                   }}
                   className="btn-secondary"
                   style={{ padding: '5px 12px', fontSize: '0.78rem' }}
                 >
-                  Ver medicamentos
+                  {selectedTypeFilter === 'Medicamento' ? 'Mostrar todos' : 'Ver medicamentos'}
                 </button>
               </div>
             )}
@@ -471,12 +513,24 @@ export const DashboardPage = () => {
                   <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
                   <input
                     type="text"
+                    aria-label="Buscar citas, medicamentos, médicos o clínicas"
                     placeholder="Buscar por paciente, especialidad, médico o clínica..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="input-field"
-                    style={{ paddingLeft: '36px' }}
+                    style={{ paddingLeft: '36px', paddingRight: searchQuery ? '36px' : undefined }}
                   />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Limpiar búsqueda"
+                      className="btn-ghost"
+                      style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', padding: '4px' }}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
                 </div>
 
                 <select
@@ -583,17 +637,24 @@ export const DashboardPage = () => {
               <div className="surface-card" style={{ textAlign: 'center', padding: '42px 20px' }}>
                 <Calendar size={32} color="var(--ink-muted)" style={{ marginBottom: '10px' }} />
                 <h3 className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '6px' }}>
-                  No hay registros en esta vista
+                  {citas.length > 0 && hasActiveFilters ? 'Sin resultados para estos filtros' : 'No hay registros en esta vista'}
                 </h3>
-                <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginBottom: '18px', maxWidth: '340px', margin: '0 auto 18px' }}>
-                  {searchQuery
-                    ? 'Prueba con otro término o limpia los filtros.'
-                    : 'Agenda una nueva consulta, examen o guarda una orden "Por agendar".'}
+                <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginBottom: '18px', maxWidth: '360px', margin: '0 auto 18px' }}>
+                  {citas.length > 0 && hasActiveFilters
+                    ? 'Prueba limpiando los filtros para ver todo tu historial clínico y medicamentos.'
+                    : 'Agenda una nueva consulta, examen, medicamento o guarda una orden "Por agendar".'}
                 </p>
-                <button type="button" onClick={handleOpenCreateDefault} className="btn-primary">
-                  <Plus size={16} />
-                  <span>Crear primer registro</span>
-                </button>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {citas.length > 0 && hasActiveFilters && (
+                    <button type="button" onClick={handleResetFilters} className="btn-secondary">
+                      Limpiar filtros
+                    </button>
+                  )}
+                  <button type="button" onClick={handleOpenCreateDefault} className="btn-primary">
+                    <Plus size={16} />
+                    <span>{citas.length > 0 ? 'Nuevo registro' : 'Crear primer registro'}</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -626,6 +687,8 @@ export const DashboardPage = () => {
             <DocumentsVaultView
               familiares={familiares}
               refreshKey={vaultRefreshKey}
+              cachedVault={cachedVault}
+              onCacheVault={setCachedVault}
               onOpenCita={handleOpenCitaById}
             />
           </Suspense>

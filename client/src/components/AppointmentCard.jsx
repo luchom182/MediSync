@@ -32,10 +32,20 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
     }
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick(cita);
+    }
+  };
+
   return (
     <article
+      role="button"
+      tabIndex={0}
       className={`pass-card ${urgency?.type === 'today' ? 'is-today' : ''}`}
       onClick={() => onClick(cita)}
+      onKeyDown={handleKeyDown}
     >
       {/* Talón izquierdo: Fecha y Hora */}
       <div className="pass-date-stub">

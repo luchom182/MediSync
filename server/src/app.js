@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const zlib = require('zlib');
+const crypto = require('crypto');
 
 dotenv.config();
 
@@ -11,7 +12,7 @@ const documentosRoutes = require('./routes/documentosRoutes');
 const usersRoutes = require('./routes/usersRoutes');
 const familiaresRoutes = require('./routes/familiaresRoutes');
 const errorHandler = require('./middlewares/errorMiddleware');
-const { securityHeaders } = require('./middlewares/securityMiddleware');
+const { securityHeaders, noStoreHeader } = require('./middlewares/securityMiddleware');
 const { dbMode } = require('./config/database');
 const { storageMode } = require('./services/storageService');
 
@@ -50,6 +51,19 @@ const jsonGzipCompression = (req, res, next) => {
 
     if (!serialized || Buffer.byteLength(serialized, 'utf8') <= 1024) {
       return originalJson(body);
+    }
+
+    // Preservar ETag / 304 Not Modified en respuestas GET comprimidas
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const etag = `W/"${Buffer.byteLength(serialized, 'utf8').toString(16)}-${crypto
+        .createHash('sha1')
+        .update(serialized)
+        .digest('base64url')
+        .slice(0, 16)}"`;
+      res.setHeader('ETag', etag);
+      if (req.headers['if-none-match'] === etag) {
+        return res.status(304).end();
+      }
     }
 
     zlib.gzip(serialized, (err, compressed) => {
@@ -123,12 +137,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Rutas de la API REST (el rate limiter de auth se aplica por ruta en authRoutes.js)
-app.use('/api/auth', authRoutes);
-app.use('/api/citas', citasRoutes);
-app.use('/api/documentos', documentosRoutes);
-app.use('/api/users', usersRoutes);
-app.use('/api/familiares', familiaresRoutes);
+// Rutas de la API REST (noStoreHeader en rutas clínicas/PII y rate limiter por ruta en authRoutes.js)
+app.use('/api/auth', noStoreHeader, authRoutes);
+app.use('/api/citas', noStoreHeader, citasRoutes);
+app.use('/api/documentos', noStoreHeader, documentosRoutes);
+app.use('/api/users', noStoreHeader, usersRoutes);
+app.use('/api/familiares', noStoreHeader, familiaresRoutes);
 
 // Manejo de rutas no encontradas (404)
 app.use((req, res) => {

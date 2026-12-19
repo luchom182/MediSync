@@ -1,4 +1,5 @@
 {
+  "0": "api.js",
   "1": "get",
   "2": "dependencies",
   "3": "client/package.json",
@@ -17,8 +18,10 @@
   "16": "vite.config.js",
   "17": "DashboardPage.jsx",
   "18": "Reglas de Evaluación Multi-Agente (Harness Reviewers) para MediSync",
+  "19": "usersController.js",
   "20": "test-api.js",
   "21": "calendarService.js",
+  "22": "Copias de Seguridad Automáticas ($0/mes) — MediSync",
   "25": "☁️ Guía de Despliegue Gratuito y Gestión de Archivos (Fotos & PDFs) - MediSync",
   "26": "test-api.js",
   "27": "vercel.json",

@@ -41,6 +41,15 @@ export const CreateAppointmentModal = ({
     }
   }, [isOpen, initialDate]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const isPorAgendar = formData.estado === 'Por agendar';
@@ -111,18 +120,24 @@ export const CreateAppointmentModal = ({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-modal-title"
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h2 className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+          <h2 id="create-modal-title" className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
             Nuevo registro médico
           </h2>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }}>
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>
 
         {error && (
-          <div style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
+          <div role="alert" style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
             {error}
           </div>
         )}
@@ -138,7 +153,13 @@ export const CreateAppointmentModal = ({
           }}>
             <button
               type="button"
-              onClick={() => setFormData({ ...formData, estado: 'Pendiente', fecha: formData.fecha || todayStr, hora: formData.hora || '09:00' })}
+              aria-pressed={!isPorAgendar}
+              onClick={() => setFormData({
+                ...formData,
+                estado: 'Pendiente',
+                fecha: isMedicamento ? formData.fecha : (formData.fecha || todayStr),
+                hora: isMedicamento ? formData.hora : (formData.hora || '09:00')
+              })}
               style={{
                 padding: '8px',
                 fontSize: '0.82rem',
@@ -155,6 +176,7 @@ export const CreateAppointmentModal = ({
             </button>
             <button
               type="button"
+              aria-pressed={isPorAgendar}
               onClick={() => setFormData({ ...formData, estado: 'Por agendar', fecha: '', hora: '' })}
               style={{
                 padding: '8px',

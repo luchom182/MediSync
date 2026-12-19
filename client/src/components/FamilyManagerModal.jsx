@@ -26,6 +26,15 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleChange = (e) => {
@@ -109,15 +118,21 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="family-modal-title"
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Users size={20} color="var(--brand)" />
-            <h2 className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+            <h2 id="family-modal-title" className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
               Núcleo familiar
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }}>
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>

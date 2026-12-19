@@ -16,7 +16,9 @@ const notifyWaking = (active) => {
   window.dispatchEvent(new CustomEvent('medisync:waking', { detail: { active } }));
 };
 
-const fetchWithMonitor = async (url, options) => {
+const REQUEST_TIMEOUT_MS = 25000;
+
+const fetchWithMonitor = async (url, options = {}) => {
   let markedSlow = false;
   const timer = setTimeout(() => {
     markedSlow = true;
@@ -24,10 +26,27 @@ const fetchWithMonitor = async (url, options) => {
     notifyWaking(true);
   }, 4000);
 
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), REQUEST_TIMEOUT_MS);
+
+  const externalSignal = options.signal;
+  const onExternalAbort = () => timeoutController.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      timeoutController.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
   try {
-    return await fetch(url, options);
+    return await fetch(url, { ...options, signal: timeoutController.signal });
   } finally {
     clearTimeout(timer);
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
     if (markedSlow) {
       slowRequestsActive = Math.max(0, slowRequestsActive - 1);
       if (slowRequestsActive === 0) notifyWaking(false);

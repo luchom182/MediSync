@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const { get, run } = require('../config/database');
 const { JWT_SECRET, invalidateTokenVersionCache } = require('../middlewares/authMiddleware');
 const { checkMaxLength } = require('../middlewares/validateMiddleware');
+const { getStorageUsage } = require('../services/usageService');
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -76,7 +77,7 @@ const updateProfile = async (req, res, next) => {
       newToken = jwt.sign(
         { id: existing.id, email: existing.email, rol: existing.rol, tv: nextVersion },
         JWT_SECRET,
-        { expiresIn: '7d', algorithm: 'HS256' }
+        { expiresIn: '24h', algorithm: 'HS256' }
       );
     } else {
       await run('UPDATE users SET nombre = ? WHERE id = ?', [nextNombre, userId]);
@@ -97,7 +98,17 @@ const updateProfile = async (req, res, next) => {
   }
 };
 
+const getStorageUsageHandler = async (req, res, next) => {
+  try {
+    const usage = await getStorageUsage(req.user.id);
+    res.json({ success: true, usage });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getProfile,
-  updateProfile
+  updateProfile,
+  getStorageUsageHandler
 };

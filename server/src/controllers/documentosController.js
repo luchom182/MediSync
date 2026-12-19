@@ -6,9 +6,17 @@ const {
   deleteMedicalFile
 } = require('../services/storageService');
 const { POSITIVE_INT_REGEX, checkMaxLength } = require('../middlewares/validateMiddleware');
+const { invalidateStorageUsageCache } = require('../services/usageService');
 
 const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
 const MAX_PAGE_LIMIT = 200;
+const PUBLIC_DOC_COLUMNS = 'id, cita_id, nombre, categoria, completado, file_name, file_mime, file_size, created_at';
+
+const sanitizeDocResponse = (doc) => {
+  if (!doc) return null;
+  const { file_path: _omitPath, user_id: _omitUser, ...safeDoc } = doc;
+  return safeDoc;
+};
 
 // Bóveda de Documentos: lista todos los archivos adjuntos del usuario (filtrables por familiar)
 const getAllDocumentos = async (req, res, next) => {
@@ -140,12 +148,10 @@ const toggleDocumento = async (req, res, next) => {
 
     await run('UPDATE documentos SET completado = ? WHERE id = ?', [nuevoEstado, docId]);
 
-    const updatedDoc = await get('SELECT * FROM documentos WHERE id = ?', [docId]);
-
     res.json({
       success: true,
       message: `Documento marcado como ${nuevoEstado === 1 ? 'completado' : 'pendiente'}.`,
-      documento: updatedDoc
+      documento: sanitizeDocResponse({ ...doc, completado: nuevoEstado })
     });
   } catch (err) {
     next(err);
@@ -182,7 +188,7 @@ const addDocumento = async (req, res, next) => {
       [citaId, nombre, categoria]
     );
 
-    const newDoc = await get('SELECT * FROM documentos WHERE id = ?', [result.lastID]);
+    const newDoc = await get(`SELECT ${PUBLIC_DOC_COLUMNS} FROM documentos WHERE id = ?`, [result.lastID]);
 
     res.status(201).json({
       success: true,
@@ -222,24 +228,36 @@ const uploadDocumentoFile = async (req, res, next) => {
       mimeType: req.file.mimetype
     });
 
-    // Eliminar archivo anterior si se está reemplazando
-    if (doc.file_path) {
+    try {
+      await run(
+        `UPDATE documentos
+         SET file_path = ?, file_name = ?, file_mime = ?, file_size = ?, completado = 1
+         WHERE id = ?`,
+        [uploaded.file_path, uploaded.file_name, uploaded.file_mime, uploaded.file_size, docId]
+      );
+    } catch (dbErr) {
+      // Evitar archivo huérfano en Storage si falla la escritura en BD
+      await deleteMedicalFile(uploaded.file_path);
+      throw dbErr;
+    }
+
+    // Eliminar archivo anterior solo después de confirmar el nuevo en BD
+    if (doc.file_path && doc.file_path !== uploaded.file_path) {
       await deleteMedicalFile(doc.file_path);
     }
 
-    await run(
-      `UPDATE documentos
-       SET file_path = ?, file_name = ?, file_mime = ?, file_size = ?, completado = 1
-       WHERE id = ?`,
-      [uploaded.file_path, uploaded.file_name, uploaded.file_mime, uploaded.file_size, docId]
-    );
-
-    const updatedDoc = await get('SELECT * FROM documentos WHERE id = ?', [docId]);
+    invalidateStorageUsageCache();
 
     res.json({
       success: true,
       message: 'Archivo adjuntado y requisito marcado como listo.',
-      documento: updatedDoc
+      documento: sanitizeDocResponse({
+        ...doc,
+        file_name: uploaded.file_name,
+        file_mime: uploaded.file_mime,
+        file_size: uploaded.file_size,
+        completado: 1
+      })
     });
   } catch (err) {
     next(err);
@@ -261,7 +279,7 @@ const getDocumentoFileUrl = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Este requisito no tiene archivo adjunto.' });
     }
 
-    const access = await getMedicalFileAccess(doc.file_path);
+    const access = await getMedicalFileAccess(doc.file_path, doc.file_name);
     if (!access) {
       return res.status(404).json({ success: false, error: 'Archivo no encontrado en almacenamiento.' });
     }
@@ -301,7 +319,7 @@ const downloadDocumentoFile = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Archivo no encontrado.' });
     }
 
-    const access = await getMedicalFileAccess(doc.file_path);
+    const access = await getMedicalFileAccess(doc.file_path, doc.file_name);
     if (!access) {
       return res.status(404).json({ success: false, error: 'Archivo no encontrado en disco.' });
     }
@@ -341,12 +359,17 @@ const deleteDocumentoFile = async (req, res, next) => {
       [docId]
     );
 
-    const updatedDoc = await get('SELECT * FROM documentos WHERE id = ?', [docId]);
+    invalidateStorageUsageCache();
 
     res.json({
       success: true,
       message: 'Archivo adjunto eliminado.',
-      documento: updatedDoc
+      documento: sanitizeDocResponse({
+        ...doc,
+        file_name: null,
+        file_mime: null,
+        file_size: null
+      })
     });
   } catch (err) {
     next(err);
@@ -369,6 +392,7 @@ const deleteDocumento = async (req, res, next) => {
     }
 
     await run('DELETE FROM documentos WHERE id = ?', [docId]);
+    invalidateStorageUsageCache();
 
     res.json({
       success: true,

@@ -8,6 +8,8 @@ const { checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
+// Hash bcrypt válido usado como comparación dummy para mitigar timing attacks en /login
+const DUMMY_BCRYPT_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8d7E2H0fY2cW4z9s8jK5p3nQ2mL7eG';
 
 let googleClientInstance = null;
 const getGoogleClient = () => {
@@ -22,7 +24,7 @@ const signUserToken = (user) =>
   jwt.sign(
     { id: user.id, email: user.email, rol: user.rol, tv: Number(user.token_version) || 1 },
     JWT_SECRET,
-    { expiresIn: '7d', algorithm: 'HS256' }
+    { expiresIn: '24h', algorithm: 'HS256' }
   );
 
 // Registro de usuario tradicional
@@ -106,6 +108,7 @@ const login = async (req, res, next) => {
 
     const user = await get('SELECT * FROM users WHERE LOWER(email) = ?', [email]);
     if (!user) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       return res.status(401).json({
         success: false,
         error: 'Credenciales inválidas.'
@@ -205,6 +208,11 @@ const googleAuth = async (req, res, next) => {
           [google_id, avatar_url, rotatedHash, user.id]
         );
         invalidateTokenVersionCache(user.id);
+      } else if (user.google_id !== google_id) {
+        return res.status(403).json({
+          success: false,
+          error: 'La identidad de Google no coincide con la cuenta registrada para este correo.'
+        });
       } else {
         await run(
           'UPDATE users SET avatar_url = COALESCE(?, avatar_url) WHERE id = ?',

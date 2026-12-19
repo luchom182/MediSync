@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getProfile, updateProfile } = require('../controllers/usersController');
+const { getProfile, updateProfile, getStorageUsageHandler } = require('../controllers/usersController');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { createRateLimiter } = require('../middlewares/securityMiddleware');
 
@@ -14,5 +14,6 @@ router.use(verifyToken);
 
 router.get('/profile', getProfile);
 router.put('/profile', profileUpdateLimiter, updateProfile);
+router.get('/storage-usage', getStorageUsageHandler);
 
 module.exports = router;

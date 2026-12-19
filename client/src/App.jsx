@@ -14,11 +14,25 @@ class ErrorBoundary extends React.Component {
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, errorMessage: error?.message || 'Error inesperado en la interfaz.' };
+    const rawMsg = error?.message || '';
+    const isChunkError =
+      error?.name === 'ChunkLoadError' ||
+      /dynamically imported module|Loading chunk|Importing a module script failed/i.test(rawMsg);
+    return {
+      hasError: true,
+      isChunkError,
+      errorMessage: isChunkError
+        ? 'Se publicó una nueva versión de MediSync. Recarga para cargar los módulos actualizados.'
+        : rawMsg || 'Error inesperado en la interfaz.'
+    };
   }
 
   componentDidCatch(error, info) {
     console.error('[UI ERROR BOUNDARY]:', error, info);
+    if (this.state.isChunkError && !sessionStorage.getItem('medisync_chunk_reloaded')) {
+      sessionStorage.setItem('medisync_chunk_reloaded', '1');
+      window.location.reload();
+    }
   }
 
   render() {

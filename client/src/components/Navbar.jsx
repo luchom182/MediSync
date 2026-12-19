@@ -12,7 +12,7 @@ const NAV_ITEMS = [
   { id: 'documentos', label: 'Documentos', icon: FolderOpen }
 ];
 
-export const Navbar = ({
+export const Navbar = React.memo(({
   activeTab,
   onChangeTab,
   onOpenCreateModal,
@@ -67,7 +67,7 @@ export const Navbar = ({
             style={{ width: '100%', marginBottom: '20px', padding: '11px 14px' }}
           >
             <Plus size={17} />
-            <span>Nueva cita o examen</span>
+            <span>Nuevo registro</span>
           </button>
 
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }} aria-label="Navegación principal">
@@ -80,6 +80,7 @@ export const Navbar = ({
                   key={item.id}
                   type="button"
                   onClick={() => onChangeTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
@@ -155,42 +156,32 @@ export const Navbar = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
           <button
             type="button"
-            onClick={onOpenCreateModal}
-            className="btn-primary"
-            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-          >
-            <Plus size={14} />
-            <span>Nueva</span>
-          </button>
-
-          <button
-            type="button"
             onClick={toggleTheme}
             className="btn-ghost"
-            style={{ padding: '6px' }}
+            style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }}
             aria-label="Cambiar tema"
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
           <button
             type="button"
             onClick={onOpenProfile}
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
+            style={{ background: 'none', border: 'none', minWidth: '40px', minHeight: '40px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             aria-label="Abrir perfil"
           >
-            {renderAvatar(30)}
+            {renderAvatar(32)}
           </button>
 
           <button
             type="button"
             onClick={logout}
             className="btn-ghost"
-            style={{ padding: '6px' }}
+            style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }}
             title="Cerrar sesión"
             aria-label="Cerrar sesión"
           >
-            <LogOut size={15} />
+            <LogOut size={17} />
           </button>
         </div>
       </header>
@@ -205,6 +196,7 @@ export const Navbar = ({
               key={item.id}
               type="button"
               onClick={() => onChangeTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`mobile-tab ${isActive ? 'active' : ''}`}
             >
               <Icon size={19} />
@@ -215,4 +207,6 @@ export const Navbar = ({
       </nav>
     </>
   );
-};
+});
+
+Navbar.displayName = 'Navbar';

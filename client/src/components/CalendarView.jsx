@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Calendar } from 'lucide-react';
 import { AppointmentCard } from './AppointmentCard';
+import { formatDateParts } from '../utils/dateUtils';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MONTH_NAMES = [
@@ -16,7 +17,7 @@ const toYmd = (date) => {
 };
 
 export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
-  const today = useMemo(() => new Date(), []);
+  const today = new Date();
   const todayKey = toYmd(today);
 
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -109,12 +110,14 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
                 key={cell.key}
                 type="button"
                 onClick={() => setSelectedDate(cell.key)}
+                aria-label={`${cell.date.getDate()} de ${MONTH_NAMES[cell.date.getMonth()]} de ${cell.date.getFullYear()}${dayCitas.length > 0 ? `, ${dayCitas.length} ${dayCitas.length === 1 ? 'registro' : 'registros'}` : ''}`}
+                aria-pressed={isSelected}
                 className={`cal-cell ${!cell.inMonth ? 'is-outside' : ''} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}`}
               >
                 <span>{cell.date.getDate()}</span>
                 {dayCitas.length > 0 && (
-                  <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '34px' }}>
-                    {dayCitas.slice(0, 4).map((c) => (
+                  <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', maxWidth: '38px' }}>
+                    {dayCitas.slice(0, 3).map((c) => (
                       <span
                         key={c.id}
                         style={{
@@ -125,6 +128,11 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
                         }}
                       />
                     ))}
+                    {dayCitas.length > 3 && (
+                      <span style={{ fontSize: '0.6rem', fontWeight: 700, lineHeight: 1, color: isSelected ? '#F7F5F0' : 'var(--ink-muted)' }}>
+                        +{dayCitas.length - 3}
+                      </span>
+                    )}
                   </div>
                 )}
               </button>
@@ -136,7 +144,7 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
       {/* Lista del día seleccionado */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '10px', flexWrap: 'wrap' }}>
         <h3 className="font-serif" style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-          Citas del {selectedDate}
+          Citas del {formatDateParts(selectedDate)?.full || selectedDate}
         </h3>
         <button
           type="button"

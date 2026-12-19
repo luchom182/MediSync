@@ -1,18 +1,33 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { FileText, Image, ExternalLink, Search, FolderLock, ArrowUpRight } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import { FileText, Image, ExternalLink, Search, FolderLock, ArrowUpRight, X } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { formatFileSize } from '../utils/formatters';
+import { StorageUsageCard } from './StorageUsageCard';
 
-export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) => {
+export const DocumentsVaultView = ({
+  familiares,
+  refreshKey = 0,
+  cachedVault = null,
+  onCacheVault = null,
+  onOpenCita
+}) => {
   const { showToast } = useToast();
-  const [docs, setDocs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const hasFreshCache = cachedVault && cachedVault.key === refreshKey;
+  const [docs, setDocs] = useState(() => (hasFreshCache ? cachedVault.docs : []));
+  const [loading, setLoading] = useState(!hasFreshCache);
   const [patientFilter, setPatientFilter] = useState('todos');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [openingId, setOpeningId] = useState(null);
 
   useEffect(() => {
+    if (cachedVault && cachedVault.key === refreshKey) {
+      setDocs(cachedVault.docs);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     let cancelled = false;
 
@@ -22,6 +37,7 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
         const res = await api.get('/documentos', { signal: controller.signal });
         if (!cancelled && res.success && res.documentos) {
           setDocs(res.documentos);
+          if (onCacheVault) onCacheVault({ key: refreshKey, docs: res.documentos });
         }
       } catch (err) {
         if (!cancelled && err?.name !== 'AbortError') {
@@ -40,10 +56,10 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
       cancelled = true;
       controller.abort();
     };
-  }, [refreshKey, showToast]);
+  }, [refreshKey, cachedVault, onCacheVault, showToast]);
 
   const filteredDocs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return docs.filter((d) => {
       if (patientFilter === 'titular' && d.familiar_id) return false;
       if (patientFilter !== 'todos' && patientFilter !== 'titular' && String(d.familiar_id) !== String(patientFilter)) {
@@ -58,7 +74,9 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
         (d.familiar_nombre || '').toLowerCase().includes(q)
       );
     });
-  }, [docs, patientFilter, search]);
+  }, [docs, patientFilter, deferredSearch]);
+
+  const hasActiveFilter = patientFilter !== 'todos' || search.trim() !== '';
 
   const handleOpen = async (docId) => {
     setOpeningId(docId);
@@ -82,18 +100,33 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
         </div>
       </div>
 
+      {/* Monitor de espacio ocupado (cuota gratuita) */}
+      <StorageUsageCard refreshKey={refreshKey} />
+
       {/* Buscador y filtro por familiar */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
         <div style={{ position: 'relative' }}>
           <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
           <input
             type="text"
+            aria-label="Buscar documentos en la bóveda"
             placeholder="Buscar orden, historia clínica, examen o nombre de archivo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="input-field"
-            style={{ paddingLeft: '36px' }}
+            style={{ paddingLeft: '36px', paddingRight: search ? '36px' : undefined }}
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpiar búsqueda"
+              className="btn-ghost"
+              style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', padding: '4px' }}
+            >
+              <X size={15} />
+            </button>
+          )}
         </div>
 
         <div className="chip-row">
@@ -119,7 +152,7 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
               className={`filter-chip ${patientFilter === String(fam.id) ? 'active' : ''}`}
             >
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: fam.color_tag || 'var(--brand)' }} />
-              <span>{fam.nombre}</span>
+              <span>{fam.nombre} · {fam.parentesco}</span>
             </button>
           ))}
         </div>
@@ -202,11 +235,22 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
         <div className="surface-card" style={{ padding: '38px 20px', textAlign: 'center' }}>
           <FolderLock size={30} color="var(--ink-muted)" style={{ marginBottom: '10px' }} />
           <h3 className="font-serif" style={{ fontSize: '1.08rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '4px' }}>
-            Sin archivos adjuntos todavía
+            {hasActiveFilter && docs.length > 0 ? 'Sin resultados para estos filtros' : 'Sin archivos adjuntos todavía'}
           </h3>
-          <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', maxWidth: '360px', margin: '0 auto' }}>
-            Cuando adjuntes órdenes médicas, historias clínicas o resultados (PDF o foto) dentro de cualquier cita, aparecerán organizados aquí.
+          <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', maxWidth: '360px', margin: '0 auto 14px' }}>
+            {hasActiveFilter && docs.length > 0
+              ? 'Prueba con otro término de búsqueda o limpia los filtros activos.'
+              : 'Cuando adjuntes órdenes médicas, historias clínicas o resultados (PDF o foto) dentro de cualquier cita, aparecerán organizados aquí.'}
           </p>
+          {hasActiveFilter && docs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => { setSearch(''); setPatientFilter('todos'); }}
+              className="btn-secondary"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       )}
     </div>

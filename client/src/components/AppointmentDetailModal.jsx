@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save, Share2 } from 'lucide-react';
+import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save, Share2, Pill } from 'lucide-react';
 import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -121,6 +121,15 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
     [onUpdate]
   );
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleStatusChange = async (newEstado) => {
@@ -169,16 +178,19 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
   };
 
   const handleDeleteCita = async () => {
+    const isMed = citaDetail?.tipo === 'Medicamento';
     const ok = await confirm({
-      title: 'Eliminar cita médica',
-      message: '¿Estás seguro de eliminar esta cita, su checklist y los archivos adjuntos? Esta acción no se puede deshacer.',
+      title: isMed ? 'Eliminar medicamento' : 'Eliminar cita médica',
+      message: isMed
+        ? '¿Estás seguro de eliminar este medicamento, su checklist y los archivos adjuntos? Esta acción no se puede deshacer.'
+        : '¿Estás seguro de eliminar esta cita, su checklist y los archivos adjuntos? Esta acción no se puede deshacer.',
       confirmText: 'Sí, eliminar'
     });
     if (!ok) return;
 
     try {
       await api.delete(`/citas/${citaId}`);
-      showToast('Cita eliminada.', 'info');
+      showToast(isMed ? 'Medicamento eliminado.' : 'Cita eliminada.', 'info');
       const hadFiles = (citaDetail?.documentos || []).some((d) => Boolean(d.file_name || d.file_path));
       onUpdate({ type: 'cita_deleted', citaId, vaultChanged: hadFiles });
       onClose();
@@ -224,10 +236,22 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-modal-title"
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="pill pill-tipo">{isEditing ? 'Editando' : (citaDetail?.tipo || 'Consulta')}</span>
+            <span
+              className="pill pill-tipo"
+              style={!isEditing && isDetailMedicamento ? { backgroundColor: 'var(--accent-warm-soft)', color: 'var(--accent-warm-ink)' } : undefined}
+            >
+              {!isEditing && isDetailMedicamento && <Pill size={11} />}
+              <span>{isEditing ? 'Editando' : (citaDetail?.tipo || 'Consulta')}</span>
+            </span>
             {!isEditing && citaDetail?.especialidad && (
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
                 {citaDetail.especialidad}
@@ -246,7 +270,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 <span>Editar</span>
               </button>
             )}
-            <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }}>
+            <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
               <X size={19} />
             </button>
           </div>
@@ -323,7 +347,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
             </div>
 
             <div>
-              <label className="field-label">Título / Motivo *</label>
+              <label className="field-label">{editForm.tipo === 'Medicamento' ? 'Nombre del medicamento *' : 'Título / Motivo *'}</label>
               <input
                 type="text"
                 value={editForm.titulo}
@@ -417,7 +441,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
               </span>
             </div>
 
-            <h2 className="font-serif" style={{ fontSize: '1.4rem', fontWeight: 600, color: 'var(--ink-primary)', lineHeight: 1.2, marginBottom: '14px' }}>
+            <h2 id="detail-modal-title" className="font-serif" style={{ fontSize: '1.4rem', fontWeight: 600, color: 'var(--ink-primary)', lineHeight: 1.2, marginBottom: '14px' }}>
               {citaDetail.titulo}
             </h2>
 
@@ -477,7 +501,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
               {citaDetail.doctor && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--ink-primary)' }}>
                   <Stethoscope size={15} color="var(--brand)" />
-                  <span>Especialista: <strong>{citaDetail.doctor}</strong></span>
+                  <span>{isDetailMedicamento ? 'Formulado por' : 'Especialista'}: <strong>{citaDetail.doctor}</strong></span>
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--ink-primary)' }}>

@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getInitials } from '../utils/formatters';
+import { StorageUsageCard } from './StorageUsageCard';
 
 export const ProfileModal = ({ isOpen, onClose }) => {
   const { user, updateUser } = useAuth();
@@ -22,6 +23,15 @@ export const ProfileModal = ({ isOpen, onClose }) => {
       setError(null);
     }
   }, [isOpen, user]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !user) return null;
 
@@ -70,12 +80,18 @@ export const ProfileModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-modal-title"
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h2 className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+          <h2 id="profile-modal-title" className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
             Mi perfil
           </h2>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }}>
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>
@@ -126,17 +142,18 @@ export const ProfileModal = ({ isOpen, onClose }) => {
         </div>
 
         {error && (
-          <div style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
+          <div role="alert" style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
           <div>
-            <label className="field-label">Nombre completo</label>
+            <label htmlFor="profile-nombre" className="field-label">Nombre completo</label>
             <div style={{ position: 'relative' }}>
               <User size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
+                id="profile-nombre"
                 type="text"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
@@ -148,12 +165,13 @@ export const ProfileModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="field-label">
+            <label htmlFor="profile-current-password" className="field-label">
               Contraseña actual <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>{password ? '(obligatoria)' : '(solo si cambias tu contraseña)'}</span>
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
+                id="profile-current-password"
                 type="password"
                 name="currentPassword"
                 autoComplete="current-password"
@@ -168,12 +186,13 @@ export const ProfileModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="field-label">
+            <label htmlFor="profile-new-password" className="field-label">
               Nueva contraseña <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(opcional, mín. 8 caracteres)</span>
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
+                id="profile-new-password"
                 type="password"
                 name="newPassword"
                 autoComplete="new-password"
@@ -191,6 +210,8 @@ export const ProfileModal = ({ isOpen, onClose }) => {
             <ShieldCheck size={14} color="var(--brand)" />
             <span>Tus citas, familiares y archivos médicos son privados en tu cuenta.</span>
           </div>
+
+          <StorageUsageCard compact />
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
             <button type="button" onClick={onClose} className="btn-secondary" style={{ flex: 1 }}>

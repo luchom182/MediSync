@@ -137,12 +137,13 @@ const uploadMedicalFile = async ({ userId, citaId, docId, filePath, buffer, orig
   const safeDisplayName = sanitizeFileName(originalName, mimeType);
 
   if (useSupabaseStorage) {
-    const payload = filePath ? await fs.promises.readFile(filePath) : buffer;
+    const payload = filePath ? fs.createReadStream(filePath) : buffer;
     const { error } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
       .upload(objectKey, payload, {
         contentType: mimeType,
-        upsert: false
+        upsert: false,
+        duplex: 'half'
       });
 
     if (error) {
@@ -182,13 +183,14 @@ const uploadMedicalFile = async ({ userId, citaId, docId, filePath, buffer, orig
  * - Supabase Storage: URL firmada válida por 60 segundos.
  * - Local: ruta física validada para transmitir vía endpoint autenticado.
  */
-const getMedicalFileAccess = async (objectKey) => {
+const getMedicalFileAccess = async (objectKey, fileName = null) => {
   if (!objectKey) return null;
 
   if (useSupabaseStorage) {
+    const options = fileName ? { download: fileName } : { download: true };
     const { data, error } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
-      .createSignedUrl(objectKey, 60);
+      .createSignedUrl(objectKey, 60, options);
 
     if (error || !data?.signedUrl) {
       console.error('[SUPABASE SIGNED URL ERROR]:', error?.message);
@@ -253,6 +255,7 @@ const deleteMedicalFile = async (objectKey) => {
 
 module.exports = {
   storageMode,
+  BUCKET_NAME,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
   uploadMedicalFile,

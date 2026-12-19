@@ -315,10 +315,11 @@ async function runAudit() {
     }, tokenA);
     assert.strictEqual(tooManyDocsRes.status, 400, 'Debe rechazar más de 30 documentos en createCita');
 
-    // Eliminar archivo adjunto limpiamente
+    // Eliminar archivo adjunto limpiamente (y confirmar que file_path interno no se expone)
     const delFileRes = await request(port, 'DELETE', `/documentos/${docId}/file`, null, tokenA);
     assert.strictEqual(delFileRes.status, 200);
-    assert.strictEqual(delFileRes.body.documento.file_path, null);
+    assert.strictEqual(delFileRes.body.documento.file_name, null);
+    assert.strictEqual(delFileRes.body.documento.file_path, undefined);
 
     // 10. Actualizar Perfil + currentPassword obligatorio + revocación de sesión anterior con token_version + ID inválido 400
     console.log('[10/15] Perfil, currentPassword obligatorio, revocación de JWT y rechazo 400 en ID no numérico...');
@@ -383,6 +384,26 @@ async function runAudit() {
     console.log('[13/15] Estandarización 404...');
     const notFoundRes = await request(port, 'GET', '/familiares/999999', null, freshTokenA);
     assert.strictEqual(notFoundRes.status, 404);
+
+    // 14. Monitor de cuota gratuita (/api/users/storage-usage), Medicamento sin fecha y Cache-Control: no-store
+    console.log('[14/15] Monitor de espacio (/users/storage-usage), Medicamento y no-store...');
+    const usageRes = await request(port, 'GET', '/users/storage-usage', null, freshTokenA);
+    assert.strictEqual(usageRes.status, 200);
+    assert.strictEqual(usageRes.body.success, true);
+    assert.strictEqual(typeof usageRes.body.usage.database.usedMB, 'number');
+    assert.strictEqual(typeof usageRes.body.usage.storage.usedMB, 'number');
+    assert.strictEqual(usageRes.headers['cache-control'], 'no-store');
+
+    const medRes = await request(port, 'POST', '/citas', {
+      tipo: 'Medicamento',
+      titulo: 'Furoato de Fluticasona',
+      especialidad: 'Farmacia / Medicación',
+      lugar: 'Helpharma',
+      estado: 'Pendiente'
+    }, freshTokenA);
+    assert.strictEqual(medRes.status, 201, 'Debe permitir crear Medicamento pendiente sin fecha ni hora');
+    assert.strictEqual(medRes.body.cita.tipo, 'Medicamento');
+    assert.ok(!medRes.body.cita.documentos[0].file_path, 'No debe exponer file_path interno');
 
     console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: todas las pruebas de seguridad y funcionalidad aprobadas.');
   } catch (err) {

@@ -62,7 +62,11 @@ if (usePostgres) {
     ssl: sslConfig,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    query_timeout: 15000,
+    statement_timeout: 15000
   });
 
   pool.on('error', (err) => {

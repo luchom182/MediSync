@@ -1,6 +1,7 @@
 const { query, get, run } = require('../config/database');
 const { generateGoogleCalendarUrl } = require('../services/calendarService');
 const { deleteMedicalFiles } = require('../services/storageService');
+const { invalidateStorageUsageCache } = require('../services/usageService');
 const { POSITIVE_INT_REGEX, checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -8,6 +9,7 @@ const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
 const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
 const MAX_PAGE_LIMIT = 200;
 const MAX_DOCS_PER_CITA = 30;
+const PUBLIC_DOC_COLUMNS = 'id, cita_id, nombre, categoria, completado, file_name, file_mime, file_size, created_at';
 const VALID_ESTADOS = ['Por agendar', 'Pendiente', 'Completada', 'Cancelada'];
 const VALID_TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento', 'Medicamento'];
 
@@ -115,6 +117,9 @@ const getCitas = async (req, res, next) => {
         sql += ' OFFSET ?';
         params.push(parsedOffset);
       }
+    } else {
+      sql += ' LIMIT ?';
+      params.push(MAX_PAGE_LIMIT);
     }
 
     const rawCitas = await query(sql, params);
@@ -155,14 +160,16 @@ const getCitaById = async (req, res, next) => {
       WHERE c.id = ? AND c.user_id = ?
     `;
 
-    const [cita, documentos] = await Promise.all([
-      get(sql, [citaId, userId]),
-      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
-    ]);
+    const cita = await get(sql, [citaId, userId]);
 
     if (!cita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
+
+    const documentos = await query(
+      `SELECT ${PUBLIC_DOC_COLUMNS} FROM documentos WHERE cita_id = ? ORDER BY id ASC`,
+      [citaId]
+    );
 
     res.json({
       success: true,
@@ -376,7 +383,7 @@ const createCita = async (req, res, next) => {
          FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
         [citaId]
       ),
-      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
+      query(`SELECT ${PUBLIC_DOC_COLUMNS} FROM documentos WHERE cita_id = ? ORDER BY id ASC`, [citaId])
     ]);
 
     res.status(201).json({
@@ -499,7 +506,7 @@ const updateCita = async (req, res, next) => {
          FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
         [citaId]
       ),
-      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
+      query(`SELECT ${PUBLIC_DOC_COLUMNS} FROM documentos WHERE cita_id = ? ORDER BY id ASC`, [citaId])
     ]);
 
     res.json({
@@ -523,7 +530,7 @@ const deleteCita = async (req, res, next) => {
     const userId = req.user.id;
     const citaId = req.params.id;
 
-    const existingCita = await get('SELECT * FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
+    const existingCita = await get('SELECT id FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
     if (!existingCita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
@@ -532,6 +539,9 @@ const deleteCita = async (req, res, next) => {
     await deleteMedicalFiles(docsWithFiles.map((d) => d.file_path));
 
     await run('DELETE FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
+    if (docsWithFiles.length > 0) {
+      invalidateStorageUsageCache();
+    }
 
     res.json({
       success: true,

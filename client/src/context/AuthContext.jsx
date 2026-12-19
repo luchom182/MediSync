@@ -4,7 +4,7 @@ import { useToast } from './ToastContext';
 
 const AuthContext = createContext();
 
-const RETRY_DELAYS_MS = [1500, 3000];
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 12000];
 
 const waitWithSignal = (ms, signal) =>
   new Promise((resolve, reject) => {
@@ -44,10 +44,12 @@ export const AuthProvider = ({ children }) => {
     clearSession();
   }, [clearSession]);
 
-  // Despertar el backend en Render solo cuando NO hay token (si hay token, /auth/me ya lo despierta)
+  // Despertar el backend en Render si no hay token; si hay token, precargar el chunk de DashboardPage en paralelo
   useEffect(() => {
     if (!localStorage.getItem('token')) {
       api.warmup();
+    } else {
+      import('../pages/DashboardPage').catch(() => {});
     }
   }, []);
 

@@ -16,12 +16,38 @@ const { verifyToken } = require('../middlewares/authMiddleware');
 const { validateNumericId } = require('../middlewares/validateMiddleware');
 const { createRateLimiter, noStoreHeader } = require('../middlewares/securityMiddleware');
 const { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } = require('../services/storageService');
+const { get } = require('../config/database');
 
 const uploadLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
   message: 'Demasiadas subidas de archivos. Espera unos minutos e intenta nuevamente.'
 });
+
+const downloadLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Demasiadas descargas de archivos. Espera unos minutos e intenta nuevamente.'
+});
+
+// Verificar propiedad del documento antes de escribir el archivo temporal en disco
+const verifyDocOwnership = async (req, res, next) => {
+  try {
+    const owned = await get(
+      `SELECT d.id
+       FROM documentos d
+       JOIN citas c ON d.cita_id = c.id
+       WHERE d.id = ? AND c.user_id = ?`,
+      [req.params.id, req.user.id]
+    );
+    if (!owned) {
+      return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+};
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -48,9 +74,9 @@ router.use(verifyToken);
 
 router.get('/', noStoreHeader, getAllDocumentos);
 router.patch('/:id/toggle', validateNumericId('id'), toggleDocumento);
-router.post('/:id/file', uploadLimiter, validateNumericId('id'), upload.single('file'), uploadDocumentoFile);
-router.get('/:id/file', noStoreHeader, validateNumericId('id'), getDocumentoFileUrl);
-router.get('/:id/file/download', noStoreHeader, validateNumericId('id'), downloadDocumentoFile);
+router.post('/:id/file', uploadLimiter, validateNumericId('id'), verifyDocOwnership, upload.single('file'), uploadDocumentoFile);
+router.get('/:id/file', downloadLimiter, noStoreHeader, validateNumericId('id'), getDocumentoFileUrl);
+router.get('/:id/file/download', downloadLimiter, noStoreHeader, validateNumericId('id'), downloadDocumentoFile);
 router.delete('/:id/file', validateNumericId('id'), deleteDocumentoFile);
 router.delete('/:id', validateNumericId('id'), deleteDocumento);
 
