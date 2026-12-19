@@ -1,6 +1,16 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'app_citas_secret_key_2026_super_secure';
+const isProd = process.env.NODE_ENV === 'production';
+
+if (isProd && !process.env.JWT_SECRET) {
+  throw new Error('CRITICAL: JWT_SECRET es obligatorio en producción.');
+}
+
+if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'test') {
+  console.warn('[SECURITY WARNING] JWT_SECRET no definido en .env; usando clave temporal de desarrollo.');
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || 'medisync_dev_fallback_secret_not_for_prod';
 
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;

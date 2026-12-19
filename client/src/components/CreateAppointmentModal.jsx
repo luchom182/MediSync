@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Users, Plus } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
 
 export const CreateAppointmentModal = ({ isOpen, onClose, onSuccess, onOpenFamilyManager }) => {
+  const { showToast } = useToast();
   const [formData, setFormData] = useState({
     familiar_id: '',
     titulo: '',
@@ -50,6 +52,7 @@ export const CreateAppointmentModal = ({ isOpen, onClose, onSuccess, onOpenFamil
 
       const res = await api.post('/citas', payload);
       if (res.success) {
+        showToast('Cita agendada con checklist de documentos.', 'success');
         onSuccess();
         onClose();
         setFormData({

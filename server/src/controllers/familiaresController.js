@@ -1,5 +1,8 @@
 const { query, get, run } = require('../config/database');
 
+const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const DEFAULT_COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6'];
+
 // Obtener todos los familiares del usuario autenticado
 const getFamiliares = async (req, res, next) => {
   try {
@@ -23,7 +26,10 @@ const getFamiliares = async (req, res, next) => {
 const createFamiliar = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { nombre, parentesco, documento_identidad, color_tag } = req.body;
+    const nombre = typeof req.body.nombre === 'string' ? req.body.nombre.trim() : '';
+    const parentesco = typeof req.body.parentesco === 'string' ? req.body.parentesco.trim() : '';
+    const documento_identidad = typeof req.body.documento_identidad === 'string' ? req.body.documento_identidad.trim() : '';
+    const { color_tag } = req.body;
 
     if (!nombre || !parentesco) {
       return res.status(400).json({
@@ -32,12 +38,13 @@ const createFamiliar = async (req, res, next) => {
       });
     }
 
-    const defaultColors = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6'];
-    const chosenColor = color_tag || defaultColors[Math.floor(Math.random() * defaultColors.length)];
+    const chosenColor = (typeof color_tag === 'string' && HEX_COLOR_REGEX.test(color_tag))
+      ? color_tag
+      : DEFAULT_COLORS[Math.floor(Math.random() * DEFAULT_COLORS.length)];
 
     const result = await run(
       'INSERT INTO familiares (user_id, nombre, parentesco, documento_identidad, color_tag) VALUES (?, ?, ?, ?, ?)',
-      [userId, nombre, parentesco, documento_identidad || '', chosenColor]
+      [userId, nombre, parentesco, documento_identidad, chosenColor]
     );
 
     const newFamiliar = await get('SELECT * FROM familiares WHERE id = ?', [result.lastID]);
@@ -57,21 +64,34 @@ const updateFamiliar = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const familiarId = req.params.id;
-    const { nombre, parentesco, documento_identidad, color_tag } = req.body;
 
     const existing = await get('SELECT * FROM familiares WHERE id = ? AND user_id = ?', [familiarId, userId]);
     if (!existing) {
       return res.status(404).json({ success: false, error: 'Miembro familiar no encontrado.' });
     }
 
+    const nextNombre = req.body.nombre !== undefined ? String(req.body.nombre).trim() : existing.nombre;
+    const nextParentesco = req.body.parentesco !== undefined ? String(req.body.parentesco).trim() : existing.parentesco;
+    const nextDocumento = req.body.documento_identidad !== undefined ? String(req.body.documento_identidad).trim() : existing.documento_identidad;
+    const nextColor = (typeof req.body.color_tag === 'string' && HEX_COLOR_REGEX.test(req.body.color_tag))
+      ? req.body.color_tag
+      : existing.color_tag;
+
+    if (!nextNombre || !nextParentesco) {
+      return res.status(400).json({
+        success: false,
+        error: 'El nombre y el parentesco no pueden quedar vacíos.'
+      });
+    }
+
     await run(
       `UPDATE familiares SET
-        nombre = COALESCE(?, nombre),
-        parentesco = COALESCE(?, parentesco),
-        documento_identidad = COALESCE(?, documento_identidad),
-        color_tag = COALESCE(?, color_tag)
+        nombre = ?,
+        parentesco = ?,
+        documento_identidad = ?,
+        color_tag = ?
        WHERE id = ? AND user_id = ?`,
-      [nombre, parentesco, documento_identidad, color_tag, familiarId, userId]
+      [nextNombre, nextParentesco, nextDocumento, nextColor, familiarId, userId]
     );
 
     const updated = await get('SELECT * FROM familiares WHERE id = ?', [familiarId]);

@@ -4,21 +4,42 @@ const { OAuth2Client } = require('google-auth-library');
 const { get, run } = require('../config/database');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || 'MOCK_GOOGLE_CLIENT_ID');
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+
+const getGoogleClient = () => new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
 
 // Registro de usuario tradicional
 const register = async (req, res, next) => {
   try {
-    const { nombre, email, password } = req.body;
+    const rawNombre = typeof req.body.nombre === 'string' ? req.body.nombre.trim() : '';
+    const email = normalizeEmail(req.body.email);
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
 
-    if (!nombre || !email || !password) {
+    if (!rawNombre || !email || !password) {
       return res.status(400).json({
         success: false,
         error: 'Todos los campos (nombre, email, password) son obligatorios.'
       });
     }
 
-    const existingUser = await get('SELECT id FROM users WHERE email = ?', [email]);
+    if (!EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        success: false,
+        error: 'El formato del correo electrónico no es válido.'
+      });
+    }
+
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+      });
+    }
+
+    const existingUser = await get('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
     if (existingUser) {
       return res.status(400).json({
         success: false,
@@ -31,7 +52,7 @@ const register = async (req, res, next) => {
 
     const result = await run(
       'INSERT INTO users (nombre, email, password_hash, rol) VALUES (?, ?, ?, ?)',
-      [nombre, email, password_hash, 'paciente']
+      [rawNombre, email, password_hash, 'paciente']
     );
 
     const newUser = await get('SELECT id, nombre, email, rol, avatar_url, created_at FROM users WHERE id = ?', [result.lastID]);
@@ -51,7 +72,8 @@ const register = async (req, res, next) => {
 // Login de usuario tradicional
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
 
     if (!email || !password) {
       return res.status(400).json({
@@ -60,7 +82,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const user = await get('SELECT * FROM users WHERE email = ?', [email]);
+    const user = await get('SELECT * FROM users WHERE LOWER(email) = ?', [email]);
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -102,50 +124,61 @@ const login = async (req, res, next) => {
 const googleAuth = async (req, res, next) => {
   try {
     const { googleToken, googleUser } = req.body;
+    const allowMockGoogle =
+      process.env.NODE_ENV !== 'production' && process.env.ALLOW_MOCK_GOOGLE === 'true';
 
     let email, nombre, google_id, avatar_url;
 
-    // Si viene ID Token oficial de Google, verificarlo
     if (googleToken) {
+      if (!process.env.GOOGLE_CLIENT_ID) {
+        return res.status(500).json({
+          success: false,
+          error: 'Google OAuth no está configurado en el servidor (falta GOOGLE_CLIENT_ID).'
+        });
+      }
+
       try {
+        const client = getGoogleClient();
         const ticket = await client.verifyIdToken({
           idToken: googleToken,
           audience: process.env.GOOGLE_CLIENT_ID
         });
         const payload = ticket.getPayload();
-        email = payload.email;
-        nombre = payload.name;
-        google_id = payload.sub;
-        avatar_url = payload.picture;
-      } catch (e) {
-        // Si no hay Client ID real en dev, aceptar objeto verificado dev
-        if (googleUser && googleUser.email) {
-          email = googleUser.email;
-          nombre = googleUser.nombre || googleUser.name;
-          google_id = googleUser.google_id || googleUser.sub || `google_${Date.now()}`;
-          avatar_url = googleUser.picture || googleUser.avatar_url;
-        } else {
-          return res.status(401).json({ success: false, error: 'Token de Google inválido.' });
+        if (!payload || !payload.email || payload.email_verified === false) {
+          return res.status(401).json({ success: false, error: 'Cuenta de Google no verificada.' });
         }
+        email = normalizeEmail(payload.email);
+        nombre = payload.name || email.split('@')[0];
+        google_id = payload.sub;
+        avatar_url = payload.picture || null;
+      } catch (e) {
+        return res.status(401).json({ success: false, error: 'Token de Google inválido o expirado.' });
       }
-    } else if (googleUser && googleUser.email) {
-      email = googleUser.email;
-      nombre = googleUser.nombre || googleUser.name;
-      google_id = googleUser.google_id || `google_${Date.now()}`;
-      avatar_url = googleUser.picture || googleUser.avatar_url;
+    } else if (allowMockGoogle && googleUser && googleUser.email) {
+      email = normalizeEmail(googleUser.email);
+      if (!EMAIL_REGEX.test(email)) {
+        return res.status(400).json({ success: false, error: 'Correo de prueba inválido.' });
+      }
+      nombre = (googleUser.nombre || googleUser.name || 'Usuario Gmail').trim();
+      google_id = googleUser.google_id || googleUser.sub || `google_dev_${Date.now()}`;
+      avatar_url = googleUser.picture || googleUser.avatar_url || null;
     } else {
-      return res.status(400).json({ success: false, error: 'Datos de autenticación con Google no proporcionados.' });
+      return res.status(401).json({
+        success: false,
+        error: 'Se requiere un token válido de Google para iniciar sesión.'
+      });
     }
 
-    // Buscar si el usuario ya existe por email o google_id
-    let user = await get('SELECT * FROM users WHERE email = ? OR google_id = ?', [email, google_id]);
+    // Buscar si el usuario ya existe por email normalizado o google_id
+    let user = await get('SELECT * FROM users WHERE LOWER(email) = ? OR google_id = ?', [email, google_id]);
 
     if (user) {
-      // Actualizar google_id o avatar si no los tenía
-      await run('UPDATE users SET google_id = COALESCE(?, google_id), avatar_url = COALESCE(?, avatar_url) WHERE id = ?', [google_id, avatar_url, user.id]);
+      await run(
+        'UPDATE users SET google_id = COALESCE(?, google_id), avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
+        [google_id, avatar_url, user.id]
+      );
       user = await get('SELECT id, nombre, email, rol, avatar_url, created_at FROM users WHERE id = ?', [user.id]);
     } else {
-      // Crear nuevo usuario registrado vía Google
       const randomPassword = await bcrypt.hash(`google_${Date.now()}_${Math.random()}`, 10);
       const result = await run(
         'INSERT INTO users (nombre, email, password_hash, rol, google_id, avatar_url) VALUES (?, ?, ?, ?, ?, ?)',

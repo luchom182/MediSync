@@ -1,12 +1,14 @@
-const API_BASE_URL = '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
-const getHeaders = () => {
+const getAuthHeader = () => {
   const token = localStorage.getItem('token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  };
+  return token ? { Authorization: `Bearer ${token}` } : {};
 };
+
+const getHeaders = () => ({
+  'Content-Type': 'application/json',
+  ...getAuthHeader()
+});
 
 const handleResponse = async (response) => {
   const data = await response.json().catch(() => ({}));
@@ -59,5 +61,39 @@ export const api = {
       headers: getHeaders()
     });
     return handleResponse(response);
+  },
+
+  upload: async (endpoint, formData) => {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'POST',
+      headers: getAuthHeader(),
+      body: formData
+    });
+    return handleResponse(response);
+  },
+
+  /**
+   * Abre un archivo médico privado (URL firmada de Supabase Storage o stream autenticado en local)
+   */
+  openProtectedFile: async (docId) => {
+    const res = await api.get(`/documentos/${docId}/file`);
+    if (res.mode === 'signed_url' && res.url) {
+      window.open(res.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    if (res.mode === 'stream' && res.downloadPath) {
+      const fileResp = await fetch(`${API_BASE_URL}${res.downloadPath}`, {
+        method: 'GET',
+        headers: getAuthHeader()
+      });
+      if (!fileResp.ok) {
+        throw new Error('No se pudo descargar el archivo.');
+      }
+      const blob = await fileResp.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    }
   }
 };

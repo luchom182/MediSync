@@ -2,7 +2,17 @@ import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Calendar, LogOut, PlusCircle, Users } from 'lucide-react';
 
-export const Navbar = ({ onOpenCreateModal, onOpenFamilyManager }) => {
+const getInitials = (name) => {
+  if (!name) return 'U';
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+};
+
+export const Navbar = ({ onOpenCreateModal, onOpenFamilyManager, onOpenProfile }) => {
   const { user, logout } = useAuth();
 
   return (
@@ -10,9 +20,9 @@ export const Navbar = ({ onOpenCreateModal, onOpenFamilyManager }) => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: '16px 20px',
+      padding: '14px 16px',
       borderBottom: '1px solid var(--border-color)',
-      background: 'rgba(15, 23, 42, 0.9)',
+      background: 'rgba(15, 23, 42, 0.92)',
       position: 'sticky',
       top: 0,
       zIndex: 100
@@ -43,30 +53,65 @@ export const Navbar = ({ onOpenCreateModal, onOpenFamilyManager }) => {
         <button
           onClick={onOpenFamilyManager}
           className="btn-secondary"
-          style={{ padding: '8px 12px', fontSize: '0.82rem', borderColor: 'var(--border-accent)', background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' }}
+          style={{ padding: '7px 10px', fontSize: '0.8rem', borderColor: 'var(--border-accent)', background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8' }}
           title="Núcleo Familiar"
         >
-          <Users size={16} />
-          <span>Mi Familia</span>
+          <Users size={15} />
+          <span>Familia</span>
         </button>
 
         <button
           onClick={onOpenCreateModal}
           className="btn-primary"
-          style={{ padding: '8px 14px', fontSize: '0.85rem' }}
+          style={{ padding: '7px 12px', fontSize: '0.82rem' }}
           title="Nueva Cita"
         >
-          <PlusCircle size={16} />
+          <PlusCircle size={15} />
           <span>Agendar</span>
+        </button>
+
+        {/* Botón de Avatar / Perfil */}
+        <button
+          onClick={onOpenProfile}
+          title={`Perfil de ${user?.nombre || 'Usuario'}`}
+          aria-label="Abrir perfil"
+          style={{
+            width: '34px',
+            height: '34px',
+            borderRadius: '50%',
+            padding: 0,
+            border: '2px solid var(--border-accent)',
+            background: 'linear-gradient(135deg, var(--primary), var(--accent))',
+            color: '#fff',
+            fontWeight: 800,
+            fontSize: '0.76rem',
+            cursor: 'pointer',
+            overflow: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}
+        >
+          {user?.avatar_url ? (
+            <img
+              src={user.avatar_url}
+              alt={user.nombre || 'Avatar'}
+              referrerPolicy="no-referrer"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          ) : (
+            <span>{getInitials(user?.nombre)}</span>
+          )}
         </button>
 
         <button
           onClick={logout}
           className="btn-secondary"
-          style={{ padding: '8px', borderRadius: '10px' }}
+          style={{ padding: '7px', borderRadius: '10px' }}
           title="Cerrar Sesión"
         >
-          <LogOut size={16} color="var(--text-muted)" />
+          <LogOut size={15} color="var(--text-muted)" />
         </button>
       </div>
     </header>

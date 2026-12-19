@@ -12,6 +12,7 @@ client/dist/
 *.sqlite
 *.sqlite-journal
 server/database.sqlite
+server/uploads/
 
 # Logs & System
 npm-debug.log*

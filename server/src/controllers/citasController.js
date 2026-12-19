@@ -1,5 +1,9 @@
 const { query, get, run } = require('../config/database');
 const { generateGoogleCalendarUrl, syncToGoogleCalendarAPI } = require('../services/calendarService');
+const { deleteMedicalFile } = require('../services/storageService');
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
 
 // Obtener todas las citas del usuario con información del familiar asociado y resumen de documentos
 const getCitas = async (req, res, next) => {
@@ -14,7 +18,7 @@ const getCitas = async (req, res, next) => {
         f.parentesco AS familiar_parentesco,
         f.color_tag AS familiar_color,
         COUNT(d.id) AS total_documentos,
-        SUM(CASE WHEN d.completado = 1 THEN 1 ELSE 0 END) AS documentos_completados
+        COALESCE(SUM(CASE WHEN d.completado = 1 THEN 1 ELSE 0 END), 0) AS documentos_completados
       FROM citas c
       LEFT JOIN familiares f ON c.familiar_id = f.id
       LEFT JOIN documentos d ON c.id = d.cita_id
@@ -29,7 +33,7 @@ const getCitas = async (req, res, next) => {
     }
 
     if (especialidad) {
-      sql += ' AND c.especialidad LIKE ?';
+      sql += ' AND LOWER(c.especialidad) LIKE LOWER(?)';
       params.push(`%${especialidad}%`);
     }
 
@@ -42,13 +46,14 @@ const getCitas = async (req, res, next) => {
       }
     }
 
-    sql += ' GROUP BY c.id ORDER BY c.fecha ASC, c.hora ASC';
+    sql += ' GROUP BY c.id, f.id ORDER BY c.fecha ASC, c.hora ASC';
 
     const rawCitas = await query(sql, params);
 
-    // Enriquecer cada cita con su enlace directo a Google Calendar
     const citas = rawCitas.map(c => ({
       ...c,
+      total_documentos: Number(c.total_documentos) || 0,
+      documentos_completados: Number(c.documentos_completados) || 0,
       google_calendar_url: generateGoogleCalendarUrl(c)
     }));
 
@@ -105,25 +110,55 @@ const createCita = async (req, res, next) => {
     const userId = req.user.id;
     const { familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, notas, documentos, googleAccessToken } = req.body;
 
-    if (!titulo || !especialidad || !doctor || !fecha || !hora || !lugar) {
+    const cleanTitulo = typeof titulo === 'string' ? titulo.trim() : '';
+    const cleanEspecialidad = typeof especialidad === 'string' ? especialidad.trim() : '';
+    const cleanDoctor = typeof doctor === 'string' ? doctor.trim() : '';
+    const cleanLugar = typeof lugar === 'string' ? lugar.trim() : '';
+    const cleanFecha = typeof fecha === 'string' ? fecha.trim() : '';
+    const cleanHora = typeof hora === 'string' ? hora.trim() : '';
+
+    if (!cleanTitulo || !cleanEspecialidad || !cleanDoctor || !cleanFecha || !cleanHora || !cleanLugar) {
       return res.status(400).json({
         success: false,
         error: 'Los campos (titulo, especialidad, doctor, fecha, hora, lugar) son obligatorios.'
       });
     }
 
-    // Si se especificó un familiar, verificar que pertenezca al usuario
-    let validFamiliarId = null;
-    if (familiar_id) {
-      const fam = await get('SELECT id FROM familiares WHERE id = ? AND user_id = ?', [familiar_id, userId]);
-      if (fam) validFamiliarId = fam.id;
+    if (!DATE_REGEX.test(cleanFecha) || !TIME_REGEX.test(cleanHora)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Formato de fecha (YYYY-MM-DD) u hora (HH:mm) inválido.'
+      });
+    }
+
+    // Verificar pertenencia del familiar si fue especificado
+    let validFamiliar = null;
+    if (familiar_id !== undefined && familiar_id !== null && familiar_id !== '') {
+      const fam = await get('SELECT id, nombre, parentesco FROM familiares WHERE id = ? AND user_id = ?', [familiar_id, userId]);
+      if (!fam) {
+        return res.status(404).json({
+          success: false,
+          error: 'Miembro familiar no encontrado o no pertenece a tu cuenta.'
+        });
+      }
+      validFamiliar = fam;
     }
 
     // Si se proporciona un Access Token de Google, intentar sincronización directa con Calendar API
     let google_calendar_event_id = null;
     if (googleAccessToken) {
       google_calendar_event_id = await syncToGoogleCalendarAPI(
-        { titulo, especialidad, doctor, fecha, hora, lugar, notas },
+        {
+          titulo: cleanTitulo,
+          especialidad: cleanEspecialidad,
+          doctor: cleanDoctor,
+          fecha: cleanFecha,
+          hora: cleanHora,
+          lugar: cleanLugar,
+          notas: notas || '',
+          familiar_nombre: validFamiliar?.nombre,
+          familiar_parentesco: validFamiliar?.parentesco
+        },
         googleAccessToken
       );
     }
@@ -131,7 +166,7 @@ const createCita = async (req, res, next) => {
     const result = await run(
       `INSERT INTO citas (user_id, familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas, google_calendar_event_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pendiente', ?, ?)`,
-      [userId, validFamiliarId, titulo, especialidad, doctor, fecha, hora, lugar, notas || '', google_calendar_event_id]
+      [userId, validFamiliar ? validFamiliar.id : null, cleanTitulo, cleanEspecialidad, cleanDoctor, cleanFecha, cleanHora, cleanLugar, notas ? String(notas).trim() : '', google_calendar_event_id]
     );
 
     const citaId = result.lastID;
@@ -174,7 +209,7 @@ const createCita = async (req, res, next) => {
   }
 };
 
-// Actualizar cita o asociar a otro familiar
+// Actualizar cita o reasignar a otro familiar / titular
 const updateCita = async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -187,24 +222,63 @@ const updateCita = async (req, res, next) => {
 
     const { familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas } = req.body;
 
-    const newEstado = estado || existingCita.estado;
+    const newEstado = estado !== undefined ? estado : existingCita.estado;
     if (!['Pendiente', 'Completada', 'Cancelada'].includes(newEstado)) {
       return res.status(400).json({ success: false, error: 'Estado de cita inválido.' });
     }
 
+    // Validar y permitir actualizar familiar_id (incluyendo null para devolverla al titular)
+    let nextFamiliarId = existingCita.familiar_id;
+    if (Object.prototype.hasOwnProperty.call(req.body, 'familiar_id')) {
+      if (familiar_id === null || familiar_id === '') {
+        nextFamiliarId = null;
+      } else {
+        const fam = await get('SELECT id FROM familiares WHERE id = ? AND user_id = ?', [familiar_id, userId]);
+        if (!fam) {
+          return res.status(404).json({
+            success: false,
+            error: 'Miembro familiar no encontrado o no pertenece a tu cuenta.'
+          });
+        }
+        nextFamiliarId = fam.id;
+      }
+    }
+
+    const nextTitulo = titulo !== undefined ? String(titulo).trim() : existingCita.titulo;
+    const nextEspecialidad = especialidad !== undefined ? String(especialidad).trim() : existingCita.especialidad;
+    const nextDoctor = doctor !== undefined ? String(doctor).trim() : existingCita.doctor;
+    const nextFecha = fecha !== undefined ? String(fecha).trim() : existingCita.fecha;
+    const nextHora = hora !== undefined ? String(hora).trim() : existingCita.hora;
+    const nextLugar = lugar !== undefined ? String(lugar).trim() : existingCita.lugar;
+    const nextNotas = notas !== undefined ? String(notas).trim() : existingCita.notas;
+
+    if (!nextTitulo || !nextEspecialidad || !nextDoctor || !nextFecha || !nextHora || !nextLugar) {
+      return res.status(400).json({
+        success: false,
+        error: 'Los campos obligatorios de la cita no pueden quedar vacíos.'
+      });
+    }
+
+    if (!DATE_REGEX.test(nextFecha) || !TIME_REGEX.test(nextHora)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Formato de fecha (YYYY-MM-DD) u hora (HH:mm) inválido.'
+      });
+    }
+
     await run(
       `UPDATE citas SET
-        familiar_id = COALESCE(?, familiar_id),
-        titulo = COALESCE(?, titulo),
-        especialidad = COALESCE(?, especialidad),
-        doctor = COALESCE(?, doctor),
-        fecha = COALESCE(?, fecha),
-        hora = COALESCE(?, hora),
-        lugar = COALESCE(?, lugar),
+        familiar_id = ?,
+        titulo = ?,
+        especialidad = ?,
+        doctor = ?,
+        fecha = ?,
+        hora = ?,
+        lugar = ?,
         estado = ?,
-        notas = COALESCE(?, notas)
+        notas = ?
        WHERE id = ? AND user_id = ?`,
-      [familiar_id, titulo, especialidad, doctor, fecha, hora, lugar, newEstado, notas, citaId, userId]
+      [nextFamiliarId, nextTitulo, nextEspecialidad, nextDoctor, nextFecha, nextHora, nextLugar, newEstado, nextNotas, citaId, userId]
     );
 
     const updatedCita = await get(
@@ -237,6 +311,12 @@ const deleteCita = async (req, res, next) => {
     const existingCita = await get('SELECT * FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
     if (!existingCita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
+    }
+
+    // Limpiar archivos adjuntos en Storage antes de eliminar la cita
+    const docsWithFiles = await query('SELECT file_path FROM documentos WHERE cita_id = ? AND file_path IS NOT NULL', [citaId]);
+    for (const d of docsWithFiles) {
+      await deleteMedicalFile(d.file_path);
     }
 
     await run('DELETE FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);

@@ -1,6 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { HeartPulse, Lock, Mail, User, ShieldCheck } from 'lucide-react';
+
+const isRealGoogleClientId = (id) => {
+  if (!id || typeof id !== 'string') return false;
+  const trimmed = id.trim();
+  if (!trimmed || trimmed.includes('PEGA_AQUI') || trimmed.includes('tu_google_client_id')) return false;
+  return trimmed.endsWith('.apps.googleusercontent.com');
+};
 
 export const AuthPage = () => {
   const { login, register, loginWithGoogle } = useAuth();
@@ -12,9 +19,13 @@ export const AuthPage = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [googleReady, setGoogleReady] = useState(false);
+  const googleButtonRef = useRef(null);
+  const loginWithGoogleRef = useRef(loginWithGoogle);
+  loginWithGoogleRef.current = loginWithGoogle;
 
-  // Client ID de Google (Obtenido desde variables de entorno o predeterminado para pruebas)
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+  const rawGoogleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+  const hasGoogleClientId = isRealGoogleClientId(rawGoogleClientId);
 
   const handleChange = (e) => {
     setFormData({
@@ -26,16 +37,24 @@ export const AuthPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    setLoading(true);
 
+    if (!isLogin) {
+      if (!formData.nombre.trim()) {
+        setError('El nombre completo es obligatorio.');
+        return;
+      }
+      if (formData.password.length < 8) {
+        setError('La contraseña debe tener al menos 8 caracteres.');
+        return;
+      }
+    }
+
+    setLoading(true);
     try {
       if (isLogin) {
-        await login(formData.email, formData.password);
+        await login(formData.email.trim(), formData.password);
       } else {
-        if (!formData.nombre.trim()) {
-          throw new Error('El nombre es obligatorio.');
-        }
-        await register(formData.nombre, formData.email, formData.password);
+        await register(formData.nombre.trim(), formData.email.trim(), formData.password);
       }
     } catch (err) {
       setError(err.message || 'Ocurrió un error al autenticar.');
@@ -44,17 +63,33 @@ export const AuthPage = () => {
     }
   };
 
-  // Inicialización de Google Identity Services SDK (Popup real de Google)
+  // Inicialización resiliente de Google Identity Services SDK (evita condición de carrera con async defer)
   useEffect(() => {
-    if (window.google && googleClientId) {
+    if (!hasGoogleClientId) return;
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 40; // ~8 segundos máx
+
+    const initGoogle = () => {
+      if (cancelled) return true;
+      const gsi = window.google?.accounts?.id;
+      const btnContainer = googleButtonRef.current;
+
+      if (!gsi || !btnContainer) return false;
+
       try {
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
+        gsi.initialize({
+          client_id: rawGoogleClientId.trim(),
           callback: async (response) => {
+            if (!response?.credential) {
+              setError('No se recibió credencial de Google.');
+              return;
+            }
+            setError(null);
             setLoading(true);
             try {
-              // response.credential es el token ID firmado oficialmente por Google
-              await loginWithGoogle(response.credential);
+              await loginWithGoogleRef.current(response.credential);
             } catch (err) {
               setError(err.message || 'Error al validar credenciales con Google.');
             } finally {
@@ -63,57 +98,38 @@ export const AuthPage = () => {
           }
         });
 
-        // Renderizar el botón oficial de Google en la div #googleButtonContainer
-        const btnContainer = document.getElementById('googleButtonContainer');
-        if (btnContainer) {
-          window.google.accounts.id.renderButton(btnContainer, {
-            theme: 'outline',
-            size: 'large',
-            width: '100%',
-            text: 'continue_with',
-            shape: 'pill'
-          });
-        }
+        btnContainer.innerHTML = '';
+        gsi.renderButton(btnContainer, {
+          theme: 'outline',
+          size: 'large',
+          width: Math.min(btnContainer.offsetWidth || 340, 352),
+          text: 'continue_with',
+          shape: 'pill',
+          locale: 'es'
+        });
+
+        setGoogleReady(true);
+        return true;
       } catch (err) {
         console.warn('Google Identity SDK Notice:', err);
+        return false;
       }
-    }
-  }, [googleClientId]);
+    };
 
-  // Manejador alternativo del botón de Google
-  const handleGoogleSignIn = async () => {
-    setError(null);
+    if (initGoogle()) return;
 
-    // Si Google SDK está cargado y tenemos Client ID, lanzar la ventana emergente real de Google
-    if (window.google && googleClientId) {
-      window.google.accounts.id.prompt((notification) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          // Si el One-Tap fue ignorado, intentar simulación dev
-          triggerDevGoogleAuth();
-        }
-      });
-    } else {
-      // Si aún no se ha configurado el Client ID real en .env, realizar autenticación de prueba
-      triggerDevGoogleAuth();
-    }
-  };
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (initGoogle() || attempts >= maxAttempts) {
+        clearInterval(timer);
+      }
+    }, 200);
 
-  const triggerDevGoogleAuth = async () => {
-    setLoading(true);
-    try {
-      const mockGoogleUser = {
-        email: `paciente.gmail_${Math.floor(Math.random() * 1000)}@gmail.com`,
-        nombre: 'Usuario Gmail (Dev Mode)',
-        google_id: `google_uid_${Date.now()}`,
-        picture: 'https://lh3.googleusercontent.com/a/default-user'
-      };
-      await loginWithGoogle(null, mockGoogleUser);
-    } catch (err) {
-      setError(err.message || 'Error al iniciar sesión con Google.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [hasGoogleClientId, rawGoogleClientId]);
 
   return (
     <div style={{
@@ -149,49 +165,32 @@ export const AuthPage = () => {
           </p>
         </div>
 
-        {/* Contenedor del Botón Oficial de Google o Botón Personalizado */}
-        <div style={{ marginBottom: '18px' }}>
-          <div id="googleButtonContainer" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}></div>
-
-          {!googleClientId && (
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={loading}
+        {/* Botón Oficial de Google Identity Services (contenedor vacío dedicado al SDK para no chocar con React DOM) */}
+        {hasGoogleClientId && (
+          <div style={{ marginBottom: '18px' }}>
+            {!googleReady && (
+              <div className="skeleton" style={{ width: '100%', height: '42px', borderRadius: '9999px' }} />
+            )}
+            <div
+              ref={googleButtonRef}
+              id="googleButtonContainer"
               style={{
                 width: '100%',
-                background: '#ffffff',
-                color: '#333333',
-                fontWeight: 700,
-                fontSize: '0.9rem',
-                border: 'none',
-                borderRadius: 'var(--radius-md)',
-                padding: '12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
+                display: googleReady ? 'flex' : 'none',
                 justifyContent: 'center',
-                gap: '10px',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                transition: 'all 0.2s ease'
+                alignItems: 'center'
               }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span>Continuar con Google (Gmail)</span>
-            </button>
-          )}
-        </div>
+            />
+          </div>
+        )}
 
-        <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0', color: 'var(--text-dim)', fontSize: '0.78rem' }}>
-          <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
-          <span style={{ padding: '0 10px', textTransform: 'uppercase', fontWeight: 600 }}>o usa tu correo</span>
-          <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
-        </div>
+        {hasGoogleClientId && (
+          <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0', color: 'var(--text-dim)', fontSize: '0.78rem' }}>
+            <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+            <span style={{ padding: '0 10px', textTransform: 'uppercase', fontWeight: 600 }}>o usa tu correo</span>
+            <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+          </div>
+        )}
 
         {/* Tab Switcher */}
         <div style={{
@@ -296,7 +295,7 @@ export const AuthPage = () => {
 
           <div>
             <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-              Contraseña
+              Contraseña {!isLogin && <span style={{ color: 'var(--text-dim)', fontWeight: 400 }}>(mín. 8 caracteres)</span>}
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={18} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
@@ -306,6 +305,7 @@ export const AuthPage = () => {
                 placeholder="••••••••"
                 value={formData.password}
                 onChange={handleChange}
+                minLength={!isLogin ? 8 : undefined}
                 required
                 className="input-field"
                 style={{ paddingLeft: '38px' }}

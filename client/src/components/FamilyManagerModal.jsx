@@ -1,21 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import { X, Users, UserPlus, Trash2, Tag, ShieldAlert } from 'lucide-react';
+import { X, Users, UserPlus, Trash2, Pencil, Check } from 'lucide-react';
 import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
+
+const COLOR_PALETTE = [
+  { hex: '#ec4899', label: 'Rosa' },
+  { hex: '#6366f1', label: 'Índigo' },
+  { hex: '#10b981', label: 'Esmeralda' },
+  { hex: '#f59e0b', label: 'Ámbar' },
+  { hex: '#06b6d4', label: 'Cian' },
+  { hex: '#8b5cf6', label: 'Violeta' }
+];
+
+const EMPTY_FORM = {
+  nombre: '',
+  parentesco: 'Madre',
+  documento_identidad: '',
+  color_tag: '#ec4899'
+};
 
 export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
+  const { showToast, confirm } = useToast();
   const [familiares, setFamiliares] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState({
-    nombre: '',
-    parentesco: 'Madre',
-    documento_identidad: '',
-    color_tag: '#ec4899'
-  });
+  const [editingId, setEditingId] = useState(null);
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   const fetchFamiliares = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await api.get('/familiares');
       if (res.success && res.familiares) {
@@ -30,6 +45,8 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
 
   useEffect(() => {
     if (isOpen) {
+      setEditingId(null);
+      setFormData(EMPTY_FORM);
       fetchFamiliares();
     }
   }, [isOpen]);
@@ -43,39 +60,83 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
     });
   };
 
-  const handleAddFamiliar = async (e) => {
+  const handleStartEdit = (fam) => {
+    setEditingId(fam.id);
+    setError(null);
+    setFormData({
+      nombre: fam.nombre || '',
+      parentesco: fam.parentesco || 'Otro',
+      documento_identidad: fam.documento_identidad || '',
+      color_tag: fam.color_tag || '#6366f1'
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setFormData(EMPTY_FORM);
+    setError(null);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.nombre.trim()) return;
 
     setSubmitting(true);
     setError(null);
     try {
-      const res = await api.post('/familiares', formData);
-      if (res.success) {
-        setFormData({
-          nombre: '',
-          parentesco: 'Madre',
-          documento_identidad: '',
-          color_tag: '#ec4899'
-        });
-        fetchFamiliares();
-        onUpdate();
+      const payload = {
+        nombre: formData.nombre.trim(),
+        parentesco: formData.parentesco,
+        documento_identidad: formData.documento_identidad.trim(),
+        color_tag: formData.color_tag
+      };
+
+      if (editingId) {
+        const res = await api.put(`/familiares/${editingId}`, payload);
+        if (res.success) {
+          showToast('Familiar actualizado correctamente.', 'success');
+          setEditingId(null);
+          setFormData(EMPTY_FORM);
+          fetchFamiliares();
+          onUpdate();
+        }
+      } else {
+        const res = await api.post('/familiares', payload);
+        if (res.success) {
+          showToast('Miembro familiar agregado.', 'success');
+          setFormData({
+            ...EMPTY_FORM,
+            color_tag: COLOR_PALETTE[(familiares.length + 1) % COLOR_PALETTE.length].hex
+          });
+          fetchFamiliares();
+          onUpdate();
+        }
       }
     } catch (err) {
-      setError(err.message || 'Error al agregar familiar.');
+      setError(err.message || 'Error al guardar familiar.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('¿Eliminar a este miembro del grupo familiar? Sus citas seguirán guardadas.')) return;
+  const handleDelete = async (fam) => {
+    const ok = await confirm({
+      title: 'Eliminar miembro familiar',
+      message: `¿Eliminar a ${fam.nombre} (${fam.parentesco}) de tu núcleo familiar? Sus citas ya agendadas se conservarán en tu cuenta.`,
+      confirmText: 'Sí, eliminar'
+    });
+    if (!ok) return;
+
     try {
-      await api.delete(`/familiares/${id}`);
+      await api.delete(`/familiares/${fam.id}`);
+      if (editingId === fam.id) {
+        handleCancelEdit();
+      }
+      showToast(`${fam.nombre} fue eliminado del núcleo familiar.`, 'info');
       fetchFamiliares();
-      onUpdate();
+      onUpdate(fam.id);
     } catch (err) {
-      alert(err.message || 'Error al eliminar familiar.');
+      showToast(err.message || 'Error al eliminar familiar.', 'error');
     }
   };
 
@@ -120,8 +181,8 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '10px 14px',
-                    background: 'rgba(15, 23, 42, 0.6)',
-                    border: '1px solid var(--border-color)',
+                    background: editingId === fam.id ? 'rgba(99, 102, 241, 0.12)' : 'rgba(15, 23, 42, 0.6)',
+                    border: editingId === fam.id ? '1px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--border-color)',
                     borderLeft: `4px solid ${fam.color_tag || 'var(--primary)'}`,
                     borderRadius: 'var(--radius-md)'
                   }}
@@ -138,13 +199,24 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => handleDelete(fam.id)}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '6px' }}
-                    title="Eliminar miembro"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(fam)}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
+                      title="Editar miembro"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(fam)}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '6px' }}
+                      title="Eliminar miembro"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -155,12 +227,23 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
           )}
         </div>
 
-        {/* Formulario para Agregar Nuevo Miembro */}
-        <form onSubmit={handleAddFamiliar} style={{ background: 'rgba(30, 41, 59, 0.5)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-          <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <UserPlus size={16} color="var(--primary)" />
-            <span>Agregar Nuevo Familiar</span>
-          </h4>
+        {/* Formulario para Agregar o Editar Miembro */}
+        <form onSubmit={handleSubmit} style={{ background: 'rgba(30, 41, 59, 0.5)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {editingId ? <Pencil size={15} color="var(--secondary)" /> : <UserPlus size={16} color="var(--primary)" />}
+              <span>{editingId ? 'Editar Familiar' : 'Agregar Nuevo Familiar'}</span>
+            </h4>
+            {editingId && (
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.78rem', cursor: 'pointer' }}
+              >
+                Cancelar edición
+              </button>
+            )}
+          </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div>
@@ -209,8 +292,45 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
               </div>
             </div>
 
+            {/* Selector de Color Distintivo */}
+            <div>
+              <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                Color de Etiqueta
+              </label>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                {COLOR_PALETTE.map((c) => {
+                  const selected = formData.color_tag === c.hex;
+                  return (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, color_tag: c.hex })}
+                      title={c.label}
+                      aria-label={`Color ${c.label}`}
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: c.hex,
+                        border: selected ? '2px solid #ffffff' : '2px solid transparent',
+                        boxShadow: selected ? `0 0 0 2px ${c.hex}` : 'none',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'transform 0.15s ease',
+                        transform: selected ? 'scale(1.1)' : 'scale(1)'
+                      }}
+                    >
+                      {selected && <Check size={14} color="#fff" strokeWidth={3} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button type="submit" disabled={submitting || !formData.nombre.trim()} className="btn-primary" style={{ marginTop: '6px', padding: '10px' }}>
-              {submitting ? 'Guardando...' : 'Guardar Familiar'}
+              {submitting ? 'Guardando...' : editingId ? 'Actualizar Familiar' : 'Guardar Familiar'}
             </button>
           </div>
         </form>

@@ -1,29 +1,33 @@
-const http = require('http');
+process.env.NODE_ENV = 'test';
 
-const request = (method, path, data = null, token = null) => {
+const http = require('http');
+const assert = require('assert');
+const app = require('./src/app');
+const { run } = require('./src/config/database');
+
+const request = (port, method, path, data = null, token = null) => {
   return new Promise((resolve, reject) => {
     const payload = data ? JSON.stringify(data) : null;
     const options = {
-      hostname: 'localhost',
-      port: 5000,
+      hostname: '127.0.0.1',
+      port,
       path: `/api${path}`,
-      method: method,
+      method,
       headers: {
         'Content-Type': 'application/json',
         ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}),
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
     };
 
     const req = http.request(options, (res) => {
       let body = '';
-      res.on('data', chunk => body += chunk);
+      res.on('data', (chunk) => (body += chunk));
       res.on('end', () => {
         try {
-          const parsed = JSON.parse(body);
-          resolve({ status: res.statusCode, body: parsed });
-        } catch (e) {
-          resolve({ status: res.statusCode, raw: body });
+          resolve({ status: res.statusCode, headers: res.headers, body: JSON.parse(body) });
+        } catch {
+          resolve({ status: res.statusCode, headers: res.headers, raw: body });
         }
       });
     });
@@ -34,86 +38,231 @@ const request = (method, path, data = null, token = null) => {
   });
 };
 
+const uploadMultipart = (port, path, filename, mimeType, contentBuffer, token) => {
+  return new Promise((resolve, reject) => {
+    const boundary = `----MediSyncTestBoundary${Date.now()}`;
+    const head = Buffer.from(
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+      `Content-Type: ${mimeType}\r\n\r\n`
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    const body = Buffer.concat([head, contentBuffer, tail]);
+
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: `/api${path}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': body.length,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      },
+      (res) => {
+        let chunks = '';
+        res.on('data', (c) => (chunks += c));
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, body: JSON.parse(chunks) });
+          } catch {
+            resolve({ status: res.statusCode, raw: chunks });
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+};
+
 async function runAudit() {
-  console.log('🛡️  INICIANDO AUDITORÍA QA & SECURITY PARA MEDISYNC (NÚCLEO FAMILIAR MULTI-PACIENTE)...\n');
+  console.log('🛡️  INICIANDO AUDITORÍA QA & SECURITY PARA MEDISYNC (SUPABASE + ARCHIVOS PRIVADOS)...\n');
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const port = server.address().port;
+
+  const createdUserIds = [];
 
   try {
-    // 1. Health Check
-    console.log('[1/9] Probando GET /api/health ...');
-    const health = await request('GET', '/health');
-    console.log('   Status:', health.status, 'Service:', health.body.service);
+    // 1. Health Check + Security Headers
+    console.log('[1/12] Health Check y cabeceras de seguridad...');
+    const health = await request(port, 'GET', '/health');
+    assert.strictEqual(health.status, 200);
+    assert.strictEqual(health.headers['x-content-type-options'], 'nosniff');
+    assert.strictEqual(health.headers['x-frame-options'], 'DENY');
+    assert.strictEqual(health.headers['x-powered-by'], undefined);
 
-    // 2. Login con Google QA
-    console.log('\n[2/9] Probando POST /api/auth/google (Login Cabeza de Hogar) ...');
-    const googleUserPayload = {
-      googleUser: {
-        email: `alejandra_cabezahogar_${Date.now()}@gmail.com`,
-        nombre: 'Alejandra Pérez',
-        google_id: `google_id_${Date.now()}`,
-        avatar_url: 'https://lh3.googleusercontent.com/a/default-user'
-      }
-    };
-    const googleAuthRes = await request('POST', '/auth/google', googleUserPayload);
-    console.log('   Status:', googleAuthRes.status, 'Usuario Titular:', googleAuthRes.body.user?.nombre);
-    const token = googleAuthRes.body.token;
+    // 2. Seguridad: Bloqueo de Google Mock sin token verificado
+    console.log('[2/12] Seguridad: POST /api/auth/google rechaza googleUser falso sin token...');
+    const bypassRes = await request(port, 'POST', '/auth/google', {
+      googleUser: { email: 'victima@gmail.com', nombre: 'Atacante' }
+    });
+    assert.strictEqual(bypassRes.status, 401, 'Debe rechazar googleUser sin token verificado');
 
-    // 3. Crear Miembro del Núcleo Familiar (Carmenza - Madre)
-    console.log('\n[3/9] Probando POST /api/familiares (Agregar Madre: Carmenza) ...');
-    const familiarPayload = {
+    // 3. Validación de contraseña corta y correo inválido
+    console.log('[3/12] Validación de registro (contraseña < 8 caracteres)...');
+    const weakPassRes = await request(port, 'POST', '/auth/register', {
+      nombre: 'Usuario Prueba',
+      email: 'weak@test.com',
+      password: '123'
+    });
+    assert.strictEqual(weakPassRes.status, 400);
+
+    // 4. Registro con normalización de correo (mayúsculas/espacios) + Login
+    console.log('[4/12] Registro con correo normalizado y login case-insensitive...');
+    const ts = Date.now();
+    const emailA = `Alejandra.QA.${ts}@Test.COM`;
+    const regA = await request(port, 'POST', '/auth/register', {
+      nombre: 'Alejandra Pérez',
+      email: `  ${emailA}  `,
+      password: 'PasswordSegura123'
+    });
+    assert.strictEqual(regA.status, 201);
+    assert.strictEqual(regA.body.user.email, emailA.toLowerCase());
+    createdUserIds.push(regA.body.user.id);
+    const tokenA = regA.body.token;
+
+    const loginA = await request(port, 'POST', '/auth/login', {
+      email: emailA.toUpperCase(),
+      password: 'PasswordSegura123'
+    });
+    assert.strictEqual(loginA.status, 200);
+
+    // Segundo usuario para pruebas IDOR
+    const regB = await request(port, 'POST', '/auth/register', {
+      nombre: 'Usuario B',
+      email: `userb.${ts}@test.com`,
+      password: 'PasswordSegura123'
+    });
+    assert.strictEqual(regB.status, 201);
+    createdUserIds.push(regB.body.user.id);
+    const tokenB = regB.body.token;
+
+    // 5. Crear y editar Familiar con color personalizado
+    console.log('[5/12] Crear y actualizar Familiar (color personalizado)...');
+    const famRes = await request(port, 'POST', '/familiares', {
       nombre: 'Carmenza Muñoz',
       parentesco: 'Madre',
       documento_identidad: '12.345.678',
-      color_tag: '#ec4899'
-    };
-    const famRes = await request('POST', '/familiares', familiarPayload, token);
-    console.log('   Status:', famRes.status, 'Familiar ID:', famRes.body.familiar?.id, 'Nombre:', famRes.body.familiar?.nombre);
-    const carmenzaId = famRes.body.familiar?.id;
+      color_tag: '#8b5cf6'
+    }, tokenA);
+    assert.strictEqual(famRes.status, 201);
+    assert.strictEqual(famRes.body.familiar.color_tag, '#8b5cf6');
+    const carmenzaId = famRes.body.familiar.id;
 
-    // 4. Listar Núcleo Familiar
-    console.log('\n[4/9] Probando GET /api/familiares ...');
-    const getFamRes = await request('GET', '/familiares', null, token);
-    console.log('   Status:', getFamRes.status, 'Total Familiares:', getFamRes.body.count);
+    const famUpdateRes = await request(port, 'PUT', `/familiares/${carmenzaId}`, {
+      nombre: 'Carmenza Muñoz de Pérez',
+      color_tag: '#10b981'
+    }, tokenA);
+    assert.strictEqual(famUpdateRes.status, 200);
+    assert.strictEqual(famUpdateRes.body.familiar.color_tag, '#10b981');
 
-    // 5. Agendar Cita Médica para la Madre (Carmenza)
-    console.log('\n[5/9] Probando POST /api/citas (Agendar cita para Carmenza) ...');
-    const newCitaCarmenza = {
+    // Familiar del Usuario B (para prueba IDOR)
+    const famBRes = await request(port, 'POST', '/familiares', {
+      nombre: 'Familiar Privado B',
+      parentesco: 'Padre'
+    }, tokenB);
+    assert.strictEqual(famBRes.status, 201);
+    const familiarBId = famBRes.body.familiar.id;
+
+    // 6. Crear Cita para Carmenza y verificar enlace de Google Calendar (hora local + nombre familiar)
+    console.log('[6/12] Crear Cita para Carmenza y validar hora local y título en Google Calendar...');
+    const citaRes = await request(port, 'POST', '/citas', {
       familiar_id: carmenzaId,
-      titulo: 'Control de Hipertensión - Carmenza',
+      titulo: 'Control de Hipertensión',
       especialidad: 'Cardiología',
-      doctor: 'Dr. Fernando Gómez',
-      fecha: '2026-09-15',
+      doctor: 'Fernando Gómez',
+      fecha: '2026-12-20',
       hora: '09:30',
-      lugar: 'Centro Médico Especializado - Consultorio 204',
-      notas: 'Acompañar a Carmenza. Llevar examen de sangre reciente.'
-    };
-    const citaCarmenzaRes = await request('POST', '/citas', newCitaCarmenza, token);
-    console.log('   Status:', citaCarmenzaRes.status, 'Cita ID:', citaCarmenzaRes.body.cita?.id);
-    console.log('   👤 Paciente Asignado:', citaCarmenzaRes.body.cita?.familiar_nombre, `(${citaCarmenzaRes.body.cita?.familiar_parentesco})`);
+      lugar: 'Centro Médico Especializado',
+      notas: 'Llevar examen de sangre'
+    }, tokenA);
+    assert.strictEqual(citaRes.status, 201);
+    const cita = citaRes.body.cita;
+    assert.strictEqual(cita.familiar_nombre, 'Carmenza Muñoz de Pérez');
+    assert.ok(cita.google_calendar_url.includes('dates=20261220T093000%2F20261220T103000'), 'Debe usar hora local sin desfase UTC');
+    assert.ok(cita.google_calendar_url.includes('ctz='), 'Debe incluir zona horaria ctz');
+    assert.ok(decodeURIComponent(cita.google_calendar_url).includes('Carmenza'), 'El título de Google Calendar debe mencionar al familiar');
 
-    // 6. Filtrar Citas por Miembro Familiar
-    console.log('\n[6/9] Probando GET /api/citas?familiar_id=... (Filtrado por Carmenza) ...');
-    const filterCitasRes = await request('GET', `/citas?familiar_id=${carmenzaId}`, null, token);
-    console.log('   Status:', filterCitasRes.status, 'Citas para Carmenza:', filterCitasRes.body.count);
+    // 7. Seguridad IDOR: Usuario A no puede asignar familiar de Usuario B en updateCita
+    console.log('[7/12] Seguridad IDOR: PUT /api/citas/:id bloquea familiar_id de otro usuario...');
+    const idorRes = await request(port, 'PUT', `/citas/${cita.id}`, {
+      familiar_id: familiarBId
+    }, tokenA);
+    assert.strictEqual(idorRes.status, 404, 'Debe rechazar familiar_id perteneciente a otro usuario');
 
-    // 7. Toggle Documento Checklist de Carmenza
-    const docId = citaCarmenzaRes.body.cita?.documentos?.[0]?.id;
-    console.log('\n[7/9] Probando PATCH /api/documentos/:id/toggle (Checklist Carmenza) ...');
-    const toggleRes = await request('PATCH', `/documentos/${docId}/toggle`, null, token);
-    console.log('   Status:', toggleRes.status, 'Documento Completado:', toggleRes.body.documento?.completado);
+    // 8. Edición completa de cita + reasignar de vuelta al Titular (familiar_id: null)
+    console.log('[8/12] Editar cita y reasignar de familiar a Titular (familiar_id: null)...');
+    const editCitaRes = await request(port, 'PUT', `/citas/${cita.id}`, {
+      familiar_id: null,
+      titulo: 'Control Reprogramado',
+      hora: '23:30'
+    }, tokenA);
+    assert.strictEqual(editCitaRes.status, 200);
+    assert.strictEqual(editCitaRes.body.cita.familiar_id, null);
+    assert.strictEqual(editCitaRes.body.cita.titulo, 'Control Reprogramado');
+    // Rollover de medianoche 23:30 -> 00:30 del día siguiente
+    assert.ok(editCitaRes.body.cita.google_calendar_url.includes('dates=20261220T233000%2F20261221T003000'), 'Debe manejar rollover de medianoche');
 
-    // 8. Seguridad: Acceso sin Token
-    console.log('\n[8/9] Probando Seguridad: Acceso sin Token JWT ...');
-    const unauthorizedRes = await request('GET', '/familiares');
-    console.log('   Status:', unauthorizedRes.status, 'Error:', unauthorizedRes.body.error);
+    // 9. Toggle Checklist + Subida, Descarga y Seguridad IDOR de PDF médico privado
+    console.log('[9/12] Checklist toggle + subida/descarga privada y protección IDOR de PDF...');
+    const docId = cita.documentos[0].id;
+    const toggleRes = await request(port, 'PATCH', `/documentos/${docId}/toggle`, null, tokenA);
+    assert.strictEqual(toggleRes.status, 200);
+    assert.strictEqual(toggleRes.body.documento.completado, 1);
 
-    // 9. Estandarización 404
-    console.log('\n[9/9] Probando Estandarización 404 ...');
-    const notFoundRes = await request('GET', '/familiares/999999', null, token);
-    console.log('   Status:', notFoundRes.status, 'Error:', notFoundRes.body.error);
+    const fakePdf = Buffer.from('%PDF-1.4\n%MediSync QA Test PDF\n%%EOF');
+    const uploadRes = await uploadMultipart(port, `/documentos/${docId}/file`, 'orden_medica.pdf', 'application/pdf', fakePdf, tokenA);
+    assert.strictEqual(uploadRes.status, 200);
+    assert.strictEqual(uploadRes.body.documento.file_name, 'orden_medica.pdf');
+    assert.strictEqual(uploadRes.body.documento.file_mime, 'application/pdf');
 
-    console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: Gestión de Núcleo Familiar y Citas Multi-Paciente validadas.');
+    // Usuario A puede obtener acceso al archivo
+    const fileUrlRes = await request(port, 'GET', `/documentos/${docId}/file`, null, tokenA);
+    assert.strictEqual(fileUrlRes.status, 200);
+
+    // Usuario B NO puede ver ni descargar el archivo médico del Usuario A (IDOR)
+    const idorFileRes = await request(port, 'GET', `/documentos/${docId}/file`, null, tokenB);
+    assert.strictEqual(idorFileRes.status, 404, 'Otro usuario no puede acceder a archivos médicos ajenos');
+
+    // Eliminar archivo adjunto limpiamente
+    const delFileRes = await request(port, 'DELETE', `/documentos/${docId}/file`, null, tokenA);
+    assert.strictEqual(delFileRes.status, 200);
+    assert.strictEqual(delFileRes.body.documento.file_path, null);
+
+    // 10. Actualizar Perfil de Usuario
+    console.log('[10/12] Perfil PUT /api/users/profile...');
+    const profileRes = await request(port, 'PUT', '/users/profile', {
+      nombre: 'Alejandra Pérez Gómez'
+    }, tokenA);
+    assert.strictEqual(profileRes.status, 200);
+    assert.strictEqual(profileRes.body.user.nombre, 'Alejandra Pérez Gómez');
+
+    // 11. Seguridad: Acceso sin Token JWT
+    console.log('[11/12] Seguridad: Acceso sin Token JWT...');
+    const unauthRes = await request(port, 'GET', '/familiares');
+    assert.strictEqual(unauthRes.status, 401);
+
+    // 12. Estandarización 404
+    console.log('[12/12] Estandarización 404...');
+    const notFoundRes = await request(port, 'GET', '/familiares/999999', null, tokenA);
+    assert.strictEqual(notFoundRes.status, 404);
+
+    console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: 12/12 pruebas de seguridad y funcionalidad aprobadas.');
   } catch (err) {
-    console.error('❌ ERROR EN AUDITORÍA QA:', err);
+    console.error('\n❌ ERROR EN AUDITORÍA QA:', err);
+    process.exitCode = 1;
+  } finally {
+    // Limpiar usuarios temporales creados durante esta ejecución QA (ON DELETE CASCADE limpia sus citas/familiares/docs)
+    for (const id of createdUserIds) {
+      await run('DELETE FROM users WHERE id = ?', [id]).catch(() => {});
+    }
+    server.close();
   }
 }
 

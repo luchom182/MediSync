@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: medisync-api
+    runtime: node
+    region: virginia
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEFAULT_TIMEZONE
+        value: America/Bogota
+      - key: ALLOW_MOCK_GOOGLE
+        value: "false"
+      - key: SUPABASE_URL
+        value: https://riygqqchvvbsycqnzkse.supabase.co
+      - key: SUPABASE_STORAGE_BUCKET
+        value: documentos-medicos
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

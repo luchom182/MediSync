@@ -1,20 +1,65 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Clock, MapPin, User, Trash2, CalendarPlus } from 'lucide-react';
+import { X, Calendar, Clock, MapPin, User, Trash2, CalendarPlus, Pencil, Save } from 'lucide-react';
 import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
+import { useToast } from '../context/ToastContext';
+
+const ESPECIALIDADES = [
+  'Medicina General',
+  'Cardiología',
+  'Dermatología',
+  'Odontología',
+  'Oftalmología',
+  'Pediatría',
+  'Traumatología',
+  'Otra'
+];
 
 export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) => {
+  const { showToast, confirm } = useToast();
   const [citaDetail, setCitaDetail] = useState(null);
+  const [familiares, setFamiliares] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    familiar_id: '',
+    titulo: '',
+    especialidad: 'Medicina General',
+    doctor: '',
+    fecha: '',
+    hora: '',
+    lugar: '',
+    notas: ''
+  });
 
   const fetchDetail = async () => {
     if (!citaId) return;
     setLoading(true);
+    setError(null);
     try {
-      const res = await api.get(`/citas/${citaId}`);
-      if (res.success && res.cita) {
-        setCitaDetail(res.cita);
+      const [citaRes, famRes] = await Promise.all([
+        api.get(`/citas/${citaId}`),
+        api.get('/familiares').catch(() => ({ success: false, familiares: [] }))
+      ]);
+
+      if (citaRes.success && citaRes.cita) {
+        setCitaDetail(citaRes.cita);
+        setEditForm({
+          familiar_id: citaRes.cita.familiar_id ? String(citaRes.cita.familiar_id) : '',
+          titulo: citaRes.cita.titulo || '',
+          especialidad: citaRes.cita.especialidad || 'Medicina General',
+          doctor: citaRes.cita.doctor || '',
+          fecha: citaRes.cita.fecha || '',
+          hora: (citaRes.cita.hora || '').slice(0, 5),
+          lugar: citaRes.cita.lugar || '',
+          notas: citaRes.cita.notas || ''
+        });
+      }
+      if (famRes.success && famRes.familiares) {
+        setFamiliares(famRes.familiares);
       }
     } catch (err) {
       setError(err.message || 'Error al cargar detalle de la cita.');
@@ -25,6 +70,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
 
   useEffect(() => {
     if (isOpen && citaId) {
+      setIsEditing(false);
       fetchDetail();
     }
   }, [isOpen, citaId]);
@@ -34,27 +80,57 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
   const handleStatusChange = async (newEstado) => {
     try {
       await api.put(`/citas/${citaId}`, { estado: newEstado });
+      showToast(`Estado actualizado a ${newEstado}.`, 'success');
       fetchDetail();
       onUpdate();
     } catch (err) {
-      alert(err.message || 'Error al cambiar estado.');
+      showToast(err.message || 'Error al cambiar estado.', 'error');
+    }
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      const payload = {
+        ...editForm,
+        familiar_id: editForm.familiar_id ? parseInt(editForm.familiar_id, 10) : null
+      };
+      const res = await api.put(`/citas/${citaId}`, payload);
+      if (res.success) {
+        setCitaDetail(res.cita);
+        setIsEditing(false);
+        showToast('Cita actualizada correctamente.', 'success');
+        onUpdate();
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al actualizar la cita.', 'error');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
   const handleDeleteCita = async () => {
-    if (!window.confirm('¿Estás seguro de eliminar esta cita y todos sus documentos asociados?')) return;
+    const ok = await confirm({
+      title: 'Eliminar cita médica',
+      message: '¿Estás seguro de eliminar esta cita y todos sus documentos del checklist? Esta acción no se puede deshacer.',
+      confirmText: 'Sí, eliminar'
+    });
+    if (!ok) return;
+
     try {
       await api.delete(`/citas/${citaId}`);
+      showToast('Cita eliminada.', 'info');
       onUpdate();
       onClose();
     } catch (err) {
-      alert(err.message || 'Error al eliminar cita.');
+      showToast(err.message || 'Error al eliminar cita.', 'error');
     }
   };
 
   const handleOpenGoogleCalendar = () => {
     if (citaDetail && citaDetail.google_calendar_url) {
-      window.open(citaDetail.google_calendar_url, '_blank');
+      window.open(citaDetail.google_calendar_url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -63,11 +139,25 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--secondary)', textTransform: 'uppercase' }}>
-            {citaDetail?.especialidad || 'Detalle de Cita'}
+            {isEditing ? 'Editar Cita Médica' : (citaDetail?.especialidad || 'Detalle de Cita')}
           </span>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-            <X size={20} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {citaDetail && !isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="btn-secondary"
+                style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                title="Editar cita"
+              >
+                <Pencil size={14} />
+                <span>Editar</span>
+              </button>
+            )}
+            <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -78,8 +168,175 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
           </div>
         ) : error ? (
           <div style={{ color: '#f87171', padding: '16px', textAlign: 'center' }}>{error}</div>
+        ) : citaDetail && isEditing ? (
+          <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--secondary)', display: 'block', marginBottom: '4px' }}>
+                Paciente asignado
+              </label>
+              <select
+                value={editForm.familiar_id}
+                onChange={(e) => setEditForm({ ...editForm, familiar_id: e.target.value })}
+                className="input-field"
+              >
+                <option value="">👤 Para mí (Titular de la cuenta)</option>
+                {familiares.map((fam) => (
+                  <option key={fam.id} value={fam.id}>
+                    👥 {fam.nombre} ({fam.parentesco})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                Título / Motivo
+              </label>
+              <input
+                type="text"
+                value={editForm.titulo}
+                onChange={(e) => setEditForm({ ...editForm, titulo: e.target.value })}
+                required
+                className="input-field"
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Especialidad
+                </label>
+                <select
+                  value={editForm.especialidad}
+                  onChange={(e) => setEditForm({ ...editForm, especialidad: e.target.value })}
+                  className="input-field"
+                >
+                  {ESPECIALIDADES.map((esp) => (
+                    <option key={esp} value={esp}>{esp}</option>
+                  ))}
+                  {!ESPECIALIDADES.includes(editForm.especialidad) && (
+                    <option value={editForm.especialidad}>{editForm.especialidad}</option>
+                  )}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Médico / Especialista
+                </label>
+                <input
+                  type="text"
+                  value={editForm.doctor}
+                  onChange={(e) => setEditForm({ ...editForm, doctor: e.target.value })}
+                  required
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Fecha
+                </label>
+                <input
+                  type="date"
+                  value={editForm.fecha}
+                  onChange={(e) => setEditForm({ ...editForm, fecha: e.target.value })}
+                  required
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Hora
+                </label>
+                <input
+                  type="time"
+                  value={editForm.hora}
+                  onChange={(e) => setEditForm({ ...editForm, hora: e.target.value })}
+                  required
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                Lugar / Clínica
+              </label>
+              <input
+                type="text"
+                value={editForm.lugar}
+                onChange={(e) => setEditForm({ ...editForm, lugar: e.target.value })}
+                required
+                className="input-field"
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                Notas adicionales
+              </label>
+              <textarea
+                rows={2}
+                value={editForm.notas}
+                onChange={(e) => setEditForm({ ...editForm, notas: e.target.value })}
+                className="input-field"
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+              <button type="button" onClick={() => setIsEditing(false)} className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={savingEdit} className="btn-primary" style={{ flex: 1 }}>
+                <Save size={16} />
+                <span>{savingEdit ? 'Guardando...' : 'Guardar Cambios'}</span>
+              </button>
+            </div>
+          </form>
         ) : citaDetail ? (
           <div>
+            {/* Badge del paciente */}
+            <div style={{ marginBottom: '10px' }}>
+              {citaDetail.familiar_nombre ? (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 10px',
+                    borderRadius: 'var(--radius-full)',
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    background: `${citaDetail.familiar_color || '#6366f1'}20`,
+                    color: citaDetail.familiar_color || '#818cf8',
+                    border: `1px solid ${citaDetail.familiar_color || '#6366f1'}40`
+                  }}
+                >
+                  <User size={13} />
+                  <span>{citaDetail.familiar_nombre} ({citaDetail.familiar_parentesco})</span>
+                </span>
+              ) : (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 10px',
+                    borderRadius: 'var(--radius-full)',
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    background: 'rgba(13, 148, 136, 0.15)',
+                    color: 'var(--primary-hover)',
+                    border: '1px solid rgba(13, 148, 136, 0.3)'
+                  }}
+                >
+                  <span>👤 Cita Personal (Titular)</span>
+                </span>
+              )}
+            </div>
+
             <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
               {citaDetail.titulo}
             </h2>

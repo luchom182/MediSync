@@ -1,0 +1,174 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { createClient } = require('@supabase/supabase-js');
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim();
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const BUCKET_NAME = (process.env.SUPABASE_STORAGE_BUCKET || 'documentos-medicos').trim();
+
+const useSupabaseStorage = Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && process.env.NODE_ENV !== 'test');
+const storageMode = useSupabaseStorage ? 'supabase' : 'local';
+
+const supabaseAdmin = useSupabaseStorage
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    })
+  : null;
+
+const LOCAL_UPLOADS_DIR = path.resolve(__dirname, '../../uploads');
+
+const MIME_EXTENSIONS = {
+  'application/pdf': '.pdf',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp'
+};
+
+const ALLOWED_MIME_TYPES = Object.keys(MIME_EXTENSIONS);
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const sanitizeFileName = (originalName, mimeType) => {
+  const ext = MIME_EXTENSIONS[mimeType] || path.extname(originalName || '').toLowerCase() || '';
+  const base = path.basename(originalName || 'documento', path.extname(originalName || ''))
+    .replace(/[^a-zA-Z0-9._-\s]/g, '')
+    .trim()
+    .slice(0, 80) || 'documento';
+  return `${base}${ext}`;
+};
+
+const ensureLocalDir = (dirPath) => {
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
+};
+
+const resolveSafeLocalPath = (relativeKey) => {
+  const normalized = path.normalize(relativeKey).replace(/^(\.\.[/\\])+/, '');
+  const fullPath = path.resolve(LOCAL_UPLOADS_DIR, normalized);
+  if (!fullPath.startsWith(LOCAL_UPLOADS_DIR + path.sep)) {
+    throw new Error('Ruta de archivo inválida.');
+  }
+  return fullPath;
+};
+
+/**
+ * Sube una foto o PDF médico al bucket privado de Supabase Storage
+ * (o a server/uploads/ privado en modo local).
+ */
+const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, mimeType }) => {
+  const ext = MIME_EXTENSIONS[mimeType];
+  if (!ext) {
+    const err = new Error('Tipo de archivo no permitido. Solo PDF, JPG, PNG o WEBP.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const uniqueId = crypto.randomBytes(8).toString('hex');
+  const objectKey = `user_${userId}/cita_${citaId}/doc_${docId}_${Date.now()}_${uniqueId}${ext}`;
+  const safeDisplayName = sanitizeFileName(originalName, mimeType);
+
+  if (useSupabaseStorage) {
+    const { error } = await supabaseAdmin.storage
+      .from(BUCKET_NAME)
+      .upload(objectKey, buffer, {
+        contentType: mimeType,
+        upsert: false
+      });
+
+    if (error) {
+      console.error('[SUPABASE STORAGE UPLOAD ERROR]:', error.message);
+      const err = new Error('No se pudo subir el archivo a Supabase Storage.');
+      err.statusCode = 502;
+      throw err;
+    }
+
+    return {
+      file_path: objectKey,
+      file_name: safeDisplayName,
+      file_mime: mimeType,
+      file_size: buffer.length
+    };
+  }
+
+  // Respaldo privado local en desarrollo/pruebas
+  const fullPath = resolveSafeLocalPath(objectKey);
+  ensureLocalDir(path.dirname(fullPath));
+  await fs.promises.writeFile(fullPath, buffer);
+
+  return {
+    file_path: objectKey,
+    file_name: safeDisplayName,
+    file_mime: mimeType,
+    file_size: buffer.length
+  };
+};
+
+/**
+ * Genera acceso temporal seguro al archivo médico:
+ * - Supabase Storage: URL firmada válida por 60 segundos.
+ * - Local: ruta física validada para transmitir vía endpoint autenticado.
+ */
+const getMedicalFileAccess = async (objectKey) => {
+  if (!objectKey) return null;
+
+  if (useSupabaseStorage) {
+    const { data, error } = await supabaseAdmin.storage
+      .from(BUCKET_NAME)
+      .createSignedUrl(objectKey, 60);
+
+    if (error || !data?.signedUrl) {
+      console.error('[SUPABASE SIGNED URL ERROR]:', error?.message);
+      const err = new Error('No se pudo generar el enlace seguro del archivo.');
+      err.statusCode = 502;
+      throw err;
+    }
+
+    return { mode: 'signed_url', url: data.signedUrl };
+  }
+
+  const fullPath = resolveSafeLocalPath(objectKey);
+  if (!fs.existsSync(fullPath)) {
+    return null;
+  }
+
+  return { mode: 'local', absolutePath: fullPath };
+};
+
+/**
+ * Elimina un archivo médico del bucket privado o disco local.
+ */
+const deleteMedicalFile = async (objectKey) => {
+  if (!objectKey) return;
+
+  try {
+    if (useSupabaseStorage) {
+      const { error } = await supabaseAdmin.storage
+        .from(BUCKET_NAME)
+        .remove([objectKey]);
+      if (error) {
+        console.warn('[SUPABASE STORAGE DELETE WARNING]:', error.message);
+      }
+      return;
+    }
+
+    const fullPath = resolveSafeLocalPath(objectKey);
+    if (fs.existsSync(fullPath)) {
+      await fs.promises.unlink(fullPath);
+    }
+  } catch (err) {
+    console.warn('[STORAGE CLEANUP WARNING]:', err.message);
+  }
+};
+
+module.exports = {
+  storageMode,
+  ALLOWED_MIME_TYPES,
+  MAX_FILE_SIZE_BYTES,
+  uploadMedicalFile,
+  getMedicalFileAccess,
+  deleteMedicalFile
+};

@@ -1,61 +1,117 @@
 const { google } = require('googleapis');
 
+const DEFAULT_TIMEZONE = process.env.DEFAULT_TIMEZONE || 'America/Bogota';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
 /**
- * Genera un enlace de 1 Clic para agregar la cita médica directamente a Google Calendar.
- * Funciona de inmediato en Web, Android e iOS sin requerir credenciales adicionales.
+ * Formatea fecha/hora local sin sufijo 'Z' (YYYYMMDDTHHMMSS) y suma 1 hora
+ * manejando correctamente cambios de día/mes/año sin desplazar por zona horaria.
  */
-const generateGoogleCalendarUrl = (cita) => {
-  const { titulo, especialidad, doctor, fecha, hora, lugar, notas } = cita;
+const buildLocalCalendarInterval = (fecha, hora, durationMinutes = 60) => {
+  const [yearStr, monthStr, dayStr] = String(fecha).split('-');
+  const [hourStr, minuteStr] = String(hora).split(':');
 
-  // Formatear fechas de inicio y fin (asumiendo 1 hora de duración para la consulta)
-  // fecha: YYYY-MM-DD, hora: HH:mm
-  const [year, month, day] = fecha.split('-');
-  const [hours, minutes] = hora.split(':');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const hours = Number(hourStr);
+  const minutes = Number(minuteStr);
 
-  const startDate = new Date(Date.UTC(year, month - 1, day, hours, minutes));
-  const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // +1 hora
+  if ([year, month, day, hours, minutes].some(Number.isNaN)) {
+    return null;
+  }
 
-  const formatUTC = (d) => d.toISOString().replace(/-|:|\.\d+/g, '');
+  // Usar aritmética UTC únicamente para calcular rollover de calendario sin offset local
+  const startWall = new Date(Date.UTC(year, month - 1, day, hours, minutes, 0));
+  const endWall = new Date(startWall.getTime() + durationMinutes * 60 * 1000);
 
-  const datesParam = `${formatUTC(startDate)}/${formatUTC(endDate)}`;
+  const fmtCompact = (d) =>
+    `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}00`;
 
-  const titleParam = encodeURIComponent(`🏥 Cita Médica: ${titulo} (${especialidad})`);
-  const detailsParam = encodeURIComponent(`Dr. ${doctor}\n\nNotas: ${notas || 'Sin notas adicionales.'}\n\nAgendado vía MediSync`);
-  const locationParam = encodeURIComponent(lugar);
+  const fmtISO = (d) =>
+    `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:00`;
 
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${titleParam}&dates=${datesParam}&details=${detailsParam}&location=${locationParam}`;
+  return {
+    compactStart: fmtCompact(startWall),
+    compactEnd: fmtCompact(endWall),
+    isoStart: fmtISO(startWall),
+    isoEnd: fmtISO(endWall)
+  };
+};
+
+const buildEventText = (cita) => {
+  const { titulo, especialidad, doctor, notas, familiar_nombre, familiar_parentesco } = cita;
+
+  const patientPrefix = familiar_nombre
+    ? `🏥 Cita de ${familiar_nombre}${familiar_parentesco ? ` (${familiar_parentesco})` : ''}`
+    : '🏥 Cita Médica';
+
+  const summary = `${patientPrefix}: ${titulo} (${especialidad})`;
+
+  const lines = [];
+  if (familiar_nombre) {
+    lines.push(`Paciente: ${familiar_nombre}${familiar_parentesco ? ` (${familiar_parentesco})` : ''}`);
+  }
+  lines.push(`Especialista: Dr. ${doctor}`);
+  lines.push(`Notas: ${notas || 'Sin notas adicionales.'}`);
+  lines.push('');
+  lines.push('Agendado vía MediSync');
+
+  return { summary, description: lines.join('\n') };
+};
+
+/**
+ * Genera un enlace de 1 Clic para agregar la cita médica directamente a Google Calendar
+ * respetando la hora local de la cita (sin desfase UTC) e incluyendo el familiar asignado.
+ */
+const generateGoogleCalendarUrl = (cita, timeZone = DEFAULT_TIMEZONE) => {
+  const interval = buildLocalCalendarInterval(cita.fecha, cita.hora, 60);
+  if (!interval) return null;
+
+  const { summary, description } = buildEventText(cita);
+  const datesParam = `${interval.compactStart}/${interval.compactEnd}`;
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: summary,
+    dates: datesParam,
+    ctz: timeZone,
+    details: description,
+    location: cita.lugar || ''
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 };
 
 /**
  * Sincronización directa vía Google Calendar API (Servicio en Servidor)
  * Inserta el evento directamente en el calendario del usuario si se cuenta con Access Token.
  */
-const syncToGoogleCalendarAPI = async (cita, accessToken) => {
+const syncToGoogleCalendarAPI = async (cita, accessToken, timeZone = DEFAULT_TIMEZONE) => {
   if (!accessToken) return null;
 
   try {
+    const interval = buildLocalCalendarInterval(cita.fecha, cita.hora, 60);
+    if (!interval) return null;
+
     const auth = new google.auth.OAuth2();
     auth.setCredentials({ access_token: accessToken });
 
     const calendar = google.calendar({ version: 'v3', auth });
-
-    const [year, month, day] = cita.fecha.split('-');
-    const [hours, minutes] = cita.hora.split(':');
-
-    const startISO = new Date(year, month - 1, day, hours, minutes).toISOString();
-    const endISO = new Date(new Date(startISO).getTime() + 60 * 60 * 1000).toISOString();
+    const { summary, description } = buildEventText(cita);
 
     const event = {
-      summary: `🏥 Cita Médica: ${cita.titulo} (${cita.especialidad})`,
+      summary,
       location: cita.lugar,
-      description: `Dr. ${cita.doctor}\nNotas: ${cita.notas || 'N/A'}\n\nRecordatorio creado desde MediSync`,
-      start: { dateTime: startISO, timeZone: 'America/Bogota' },
-      end: { dateTime: endISO, timeZone: 'America/Bogota' },
+      description,
+      start: { dateTime: interval.isoStart, timeZone },
+      end: { dateTime: interval.isoEnd, timeZone },
       reminders: {
         useDefault: false,
         overrides: [
-          { method: 'popup', minutes: 24 * 60 }, // Recordatorio 24 horas antes
-          { method: 'popup', minutes: 60 }       // Recordatorio 1 hora antes
+          { method: 'popup', minutes: 24 * 60 },
+          { method: 'popup', minutes: 60 }
         ]
       }
     };

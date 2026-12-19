@@ -1,44 +1,58 @@
-# ☁️ Guía de Despliegue Gratuito y Gestión de Archivos (Fotos & PDFs) - MediSync
+# Guía de Despliegue Gratuito en la Nube (Vercel + Render + Supabase)
 
-Documentación de arquitectura recomendada para el alojamiento 100% gratuito en producción y la carga de archivos adjuntos (imágenes y PDFs) para cualquier usuario en internet.
-
----
-
-## 🏛️ Arquitectura de Producción Recomendada (Tier Gratuito)
-
-```mermaid
-graph TD
-    User([👤 Usuarios en Internet / Móvil]) -->|HTTPS| Vercel[⚡ Vercel / Netlify<br/>Frontend React App]
-    Vercel -->|API REST Calls| Render[🚀 Render.com<br/>Backend Node.js Express API]
-    Render -->|Guarda Datos y URLs| Turso[(🗄️ Turso Cloud<br/>SQLite en la Nube)]
-    Render -->|Upload Fotos / PDFs| Cloudinary[☁️ Cloudinary Storage<br/>Almacenamiento de Archivos (25GB)]
-    Cloudinary -->|URL pública HTTPS| Render
-```
+Arquitectura oficial de producción de **MediSync** (Opción 2): 100% gratuita, con PostgreSQL gestionado y almacenamiento privado con URLs firmadas para fotos y PDFs médicos.
 
 ---
 
-## 📊 Matriz de Servicios Gratuitos
+## 1. Arquitectura en la Nube
 
-| Componente | Servicio | Plan Gratuito | Rol en MediSync |
-| :--- | :--- | :--- | :--- |
-| **Frontend** | **Vercel** / Netlify | Ilimitado (100GB ancho de banda) | Alojamiento del cliente React, SSL gratis y despliegue automático desde GitHub. |
-| **Backend** | **Render.com** | 750 horas/mes (Servidor 24/7) | Alojamiento del servidor Node.js + Express en `/server`. |
-| **Archivos** | **Cloudinary** | 25 GB almacenamiento | Almacenamiento e inserción de enlaces HTTPS para visualización de Fotos y PDFs. |
-| **Base de Datos** | **Turso** | 9 GB almacenamiento | SQLite hospedado en la nube. Compatible 100% con las sentencias SQL actuales. |
-
----
-
-## 📸 Flujo Futuro de Carga de Archivos (Fotos & PDFs)
-
-1. **Selección**: El usuario selecciona un archivo (JPEG, PNG, PDF) desde el cliente React o móvil.
-2. **Transferencia**: El backend procesa la carga mediante `multer` y envía el archivo al SDK de **Cloudinary**.
-3. **Persistencia**: Cloudinary retorna una URL segura (ej: `https://res.cloudinary.com/.../orden_medica.pdf`).
-4. **Registro DB**: Se almacena la URL devuelta en la columna `url_archivo` de la tabla `documentos`.
-5. **Visualización**: El usuario puede abrir la foto o descargar el PDF desde la vista de detalle de la cita.
+| Capa | Servicio | Proyecto / Recurso |
+| :--- | :--- | :--- |
+| **Frontend (React + Vite)** | **Vercel** | Directorio raíz `client/` (`client/vercel.json`) |
+| **Backend (Node + Express)** | **Render** | Blueprint `render.yaml` (`rootDir: server`) |
+| **Base de Datos (PostgreSQL)** | **Supabase** | Proyecto `MediSync` (`riygqqchvvbsycqnzkse`, región `us-east-1`) |
+| **Fotos y PDFs Médicos** | **Supabase Storage** | Bucket privado `documentos-medicos` (máx. 10 MB, URLs firmadas 60 s) |
 
 ---
 
-## 📋 Decisiones Arquitectónicas Registradas
-- **ID**: `DEC-001`
-- **Título**: Selección de Stack Gratuito de Producción y Servicio de Archivos en la Nube
-- **Módulos Afectados**: `/server`, `/client`, `documentosController.js`, `DocumentChecklist.jsx`.
+## 2. Credenciales a copiar desde Supabase
+
+Tu proyecto Supabase ya tiene las tablas (`users`, `familiares`, `citas`, `documentos`), RLS activado y el bucket privado `documentos-medicos` creados. Solo necesitas copiar 2 valores secretos desde el panel de Supabase:
+
+1. **`DATABASE_URL`**:
+   - Entra a [Supabase Dashboard → MediSync](https://supabase.com/dashboard/project/riygqqchvvbsycqnzkse) → botón **Connect** (arriba) → pestaña **Transaction pooler** → copia el URI PostgreSQL y reemplaza `[YOUR-PASSWORD]` por la contraseña de tu base de datos.
+2. **`SUPABASE_SERVICE_ROLE_KEY`**:
+   - Entra a **Project Settings → API Keys** → copia la clave **`service_role`** (o **Secret key**). *Nunca la pongas en el frontend.*
+
+---
+
+## 3. Desplegar el Backend en Render (Gratis)
+
+1. Crea una cuenta en [render.com](https://render.com) conectada a tu GitHub (`luchom182/MediSync`).
+2. Selecciona **New + → Blueprint** y elige el repositorio `MediSync` (usará [render.yaml](../render.yaml) automáticamente).
+3. Completa las 4 variables secretas que Render te pedirá:
+   - `DATABASE_URL`: URI del Transaction Pooler de Supabase.
+   - `SUPABASE_SERVICE_ROLE_KEY`: clave secreta de Supabase.
+   - `GOOGLE_CLIENT_ID`: `477405131580-9btb8p23cunpgb4jppktthcv6d579hkf.apps.googleusercontent.com`
+   - `CORS_ORIGIN`: tu URL de Vercel (ej. `https://medisync.vercel.app`) una vez desplegado el frontend.
+4. Al terminar, Render te dará una URL como `https://medisync-api.onrender.com`. Comprueba `https://medisync-api.onrender.com/api/health` (debe responder `"database": "postgres", "storage": "supabase"`).
+
+---
+
+## 4. Desplegar el Frontend en Vercel (Gratis)
+
+1. Crea una cuenta en [vercel.com](https://vercel.com) e importa `luchom182/MediSync`.
+2. En **Root Directory**, selecciona **`client`**.
+3. Agrega estas 2 variables de entorno:
+   - `VITE_API_URL`: `https://medisync-api.onrender.com/api` (la URL real de tu backend en Render).
+   - `VITE_GOOGLE_CLIENT_ID`: `477405131580-9btb8p23cunpgb4jppktthcv6d579hkf.apps.googleusercontent.com`
+4. Haz clic en **Deploy**.
+5. Regresa a Render y pon tu URL final de Vercel en `CORS_ORIGIN` (sin barra al final, ej. `https://medisync.vercel.app`).
+
+---
+
+## 5. Autorizar el dominio en Google Cloud Console (Login con Gmail)
+
+1. Abre [Google Cloud Console → Clientes OAuth](https://console.cloud.google.com/auth/clients).
+2. Edita tu cliente **MediSync Client**.
+3. En **Orígenes de JavaScript autorizados**, agrega tu nueva URL HTTPS de Vercel (ej. `https://medisync.vercel.app`) y guarda.

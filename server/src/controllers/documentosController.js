@@ -1,4 +1,19 @@
 const { get, run } = require('../config/database');
+const {
+  uploadMedicalFile,
+  getMedicalFileAccess,
+  deleteMedicalFile
+} = require('../services/storageService');
+
+const findOwnedDocument = async (docId, userId) => {
+  return get(
+    `SELECT d.*, c.user_id 
+     FROM documentos d 
+     JOIN citas c ON d.cita_id = c.id 
+     WHERE d.id = ? AND c.user_id = ?`,
+    [docId, userId]
+  );
+};
 
 // Alternar estado completado (toggle 0 <-> 1)
 const toggleDocumento = async (req, res, next) => {
@@ -6,20 +21,12 @@ const toggleDocumento = async (req, res, next) => {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    // Verificar que el documento pertenezca a una cita del usuario autenticado
-    const doc = await get(
-      `SELECT d.*, c.user_id 
-       FROM documentos d 
-       JOIN citas c ON d.cita_id = c.id 
-       WHERE d.id = ? AND c.user_id = ?`,
-      [docId, userId]
-    );
-
+    const doc = await findOwnedDocument(docId, userId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado o no pertenece a una cita del usuario.' });
     }
 
-    const nuevoEstado = doc.completado === 1 ? 0 : 1;
+    const nuevoEstado = Number(doc.completado) === 1 ? 0 : 1;
 
     await run('UPDATE documentos SET completado = ? WHERE id = ?', [nuevoEstado, docId]);
 
@@ -40,13 +47,15 @@ const addDocumento = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const citaId = req.params.citaId;
-    const { nombre, categoria } = req.body;
+    const nombre = typeof req.body.nombre === 'string' ? req.body.nombre.trim() : '';
+    const categoria = typeof req.body.categoria === 'string' && req.body.categoria.trim()
+      ? req.body.categoria.trim()
+      : 'Requisito';
 
     if (!nombre) {
       return res.status(400).json({ success: false, error: 'El nombre del documento es obligatorio.' });
     }
 
-    // Verificar que la cita exista y sea del usuario
     const cita = await get('SELECT id FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
     if (!cita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
@@ -54,7 +63,7 @@ const addDocumento = async (req, res, next) => {
 
     const result = await run(
       'INSERT INTO documentos (cita_id, nombre, categoria, completado) VALUES (?, ?, ?, 0)',
-      [citaId, nombre, categoria || 'Requisito']
+      [citaId, nombre, categoria]
     );
 
     const newDoc = await get('SELECT * FROM documentos WHERE id = ?', [result.lastID]);
@@ -69,22 +78,168 @@ const addDocumento = async (req, res, next) => {
   }
 };
 
-// Eliminar un documento del checklist
+// Subir foto o PDF a un requisito del checklist (Storage privado)
+const uploadDocumentoFile = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const docId = req.params.id;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'Debes adjuntar un archivo (PDF, JPG, PNG o WEBP).'
+      });
+    }
+
+    const doc = await findOwnedDocument(docId, userId);
+    if (!doc) {
+      return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    const uploaded = await uploadMedicalFile({
+      userId,
+      citaId: doc.cita_id,
+      docId: doc.id,
+      buffer: req.file.buffer,
+      originalName: req.file.originalname,
+      mimeType: req.file.mimetype
+    });
+
+    // Eliminar archivo anterior si se está reemplazando
+    if (doc.file_path) {
+      await deleteMedicalFile(doc.file_path);
+    }
+
+    await run(
+      `UPDATE documentos
+       SET file_path = ?, file_name = ?, file_mime = ?, file_size = ?, completado = 1
+       WHERE id = ?`,
+      [uploaded.file_path, uploaded.file_name, uploaded.file_mime, uploaded.file_size, docId]
+    );
+
+    const updatedDoc = await get('SELECT * FROM documentos WHERE id = ?', [docId]);
+
+    res.json({
+      success: true,
+      message: 'Archivo adjuntado y requisito marcado como listo.',
+      documento: updatedDoc
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Obtener enlace seguro firmado (Supabase) o información para descarga autenticada (local)
+const getDocumentoFileUrl = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const docId = req.params.id;
+
+    const doc = await findOwnedDocument(docId, userId);
+    if (!doc || !doc.file_path) {
+      return res.status(404).json({ success: false, error: 'Este requisito no tiene archivo adjunto.' });
+    }
+
+    const access = await getMedicalFileAccess(doc.file_path);
+    if (!access) {
+      return res.status(404).json({ success: false, error: 'Archivo no encontrado en almacenamiento.' });
+    }
+
+    if (access.mode === 'signed_url') {
+      return res.json({
+        success: true,
+        mode: 'signed_url',
+        url: access.url,
+        file_name: doc.file_name,
+        file_mime: doc.file_mime
+      });
+    }
+
+    return res.json({
+      success: true,
+      mode: 'stream',
+      downloadPath: `/documentos/${docId}/file/download`,
+      file_name: doc.file_name,
+      file_mime: doc.file_mime
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Descarga directa autenticada (usada cuando corre en modo local fallback)
+const downloadDocumentoFile = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const docId = req.params.id;
+
+    const doc = await findOwnedDocument(docId, userId);
+    if (!doc || !doc.file_path) {
+      return res.status(404).json({ success: false, error: 'Archivo no encontrado.' });
+    }
+
+    const access = await getMedicalFileAccess(doc.file_path);
+    if (!access) {
+      return res.status(404).json({ success: false, error: 'Archivo no encontrado en disco.' });
+    }
+
+    if (access.mode === 'signed_url') {
+      return res.redirect(access.url);
+    }
+
+    res.setHeader('Content-Type', doc.file_mime || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.file_name || 'archivo')}"`);
+    return res.sendFile(access.absolutePath);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Eliminar solo el archivo adjunto sin borrar el ítem del checklist
+const deleteDocumentoFile = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const docId = req.params.id;
+
+    const doc = await findOwnedDocument(docId, userId);
+    if (!doc) {
+      return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    if (doc.file_path) {
+      await deleteMedicalFile(doc.file_path);
+    }
+
+    await run(
+      'UPDATE documentos SET file_path = NULL, file_name = NULL, file_mime = NULL, file_size = NULL WHERE id = ?',
+      [docId]
+    );
+
+    const updatedDoc = await get('SELECT * FROM documentos WHERE id = ?', [docId]);
+
+    res.json({
+      success: true,
+      message: 'Archivo adjunto eliminado.',
+      documento: updatedDoc
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Eliminar un documento del checklist (y su archivo en Storage si existe)
 const deleteDocumento = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    const doc = await get(
-      `SELECT d.id 
-       FROM documentos d 
-       JOIN citas c ON d.cita_id = c.id 
-       WHERE d.id = ? AND c.user_id = ?`,
-      [docId, userId]
-    );
-
+    const doc = await findOwnedDocument(docId, userId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    if (doc.file_path) {
+      await deleteMedicalFile(doc.file_path);
     }
 
     await run('DELETE FROM documentos WHERE id = ?', [docId]);
@@ -101,5 +256,9 @@ const deleteDocumento = async (req, res, next) => {
 module.exports = {
   toggleDocumento,
   addDocumento,
+  uploadDocumentoFile,
+  getDocumentoFileUrl,
+  downloadDocumentoFile,
+  deleteDocumentoFile,
   deleteDocumento
 };

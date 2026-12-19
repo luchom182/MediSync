@@ -8,7 +8,6 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
 
-  // Verificar sesión al cargar app
   useEffect(() => {
     const checkAuth = async () => {
       if (!token) {
@@ -62,6 +61,10 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  const updateUser = (updatedUser) => {
+    setUser((prev) => ({ ...prev, ...updatedUser }));
+  };
+
   const logout = () => {
     localStorage.removeItem('token');
     setToken(null);
@@ -69,7 +72,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   );
