@@ -32,20 +32,10 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
     }
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onClick(cita);
-    }
-  };
-
   return (
     <article
-      role="button"
-      tabIndex={0}
       className={`pass-card ${urgency?.type === 'today' ? 'is-today' : ''}`}
       onClick={() => onClick(cita)}
-      onKeyDown={handleKeyDown}
     >
       {/* Talón izquierdo: Fecha y Hora */}
       <div className="pass-date-stub">
@@ -115,10 +105,27 @@ export const AppointmentCard = React.memo(({ cita, onClick }) => {
           </span>
         </div>
 
-        {/* Título y especialidad */}
+        {/* Título y especialidad (botón accesible sin anidar el botón de Google Calendar) */}
         <div>
           <h3 style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--ink-primary)', lineHeight: 1.25 }}>
-            {cita.titulo}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClick(cita);
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                font: 'inherit',
+                color: 'inherit',
+                textAlign: 'left',
+                cursor: 'pointer'
+              }}
+            >
+              {cita.titulo}
+            </button>
           </h3>
           <p style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
             {cita.especialidad}

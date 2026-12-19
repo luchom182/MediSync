@@ -22,7 +22,7 @@
   --accent-warm-soft: #faf0e8;
   --accent-warm-ink: #9e4f23;
 
-  --status-pending: #b76e1f;
+  --status-pending: #945411;
   --status-pending-bg: #fdf3e3;
   --status-completed: #1b6e52;
   --status-completed-bg: #e7f4ee;
@@ -896,6 +896,15 @@ textarea {
   background-color: #232a27;
   color: var(--ink-primary);
   border: 1px solid var(--border-strong);
+}
+
+[data-theme='dark'] .btn-danger {
+  background-color: #b93838;
+  color: #ffffff;
+}
+
+.cal-cell.is-outside {
+  opacity: 0.5;
 }
 
 /* Banner amable cuando Render está despertando */

@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, User, Mail, Lock, Save, ShieldCheck } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getInitials } from '../utils/formatters';
 import { StorageUsageCard } from './StorageUsageCard';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export const ProfileModal = ({ isOpen, onClose }) => {
   const { user, updateUser } = useAuth();
@@ -24,14 +25,8 @@ export const ProfileModal = ({ isOpen, onClose }) => {
     }
   }, [isOpen, user]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef(null);
+  useModalA11y(isOpen, onClose, dialogRef);
 
   if (!isOpen || !user) return null;
 
@@ -81,6 +76,8 @@ export const ProfileModal = ({ isOpen, onClose }) => {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-modal-title"
@@ -91,7 +88,7 @@ export const ProfileModal = ({ isOpen, onClose }) => {
           <h2 id="profile-modal-title" className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
             Mi perfil
           </h2>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>
@@ -211,8 +208,6 @@ export const ProfileModal = ({ isOpen, onClose }) => {
             <span>Tus citas, familiares y archivos médicos son privados en tu cuenta.</span>
           </div>
 
-          <StorageUsageCard compact />
-
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
             <button type="button" onClick={onClose} className="btn-secondary" style={{ flex: 1 }}>
               Cancelar
@@ -223,6 +218,10 @@ export const ProfileModal = ({ isOpen, onClose }) => {
             </button>
           </div>
         </form>
+
+        <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+          <StorageUsageCard compact />
+        </div>
       </div>
     </div>
   );

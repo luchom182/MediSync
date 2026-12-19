@@ -16,11 +16,10 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Instalar herramientas (postgresql-client, rclone, gnupg)
+      - name: Instalar herramientas oficiales (postgresql-client, rclone, gnupg)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client gnupg curl unzip
-          curl -fsSL https://rclone.org/install.sh | sudo bash
+          sudo apt-get install -y -qq postgresql-client gnupg rclone
 
       - name: Keep-Alive PostgreSQL (evita pausa de 7 días en Supabase Free)
         env:
@@ -32,7 +31,7 @@ jobs:
           fi
           psql "$SUPABASE_DIRECT_DB_URL" -c "SELECT NOW() AS keepalive_utc, pg_size_pretty(pg_database_size(current_database())) AS db_size;"
 
-      - name: Respaldo diario cifrado de PostgreSQL (pg_dump + AES-256)
+      - name: Respaldo diario cifrado de PostgreSQL (pg_dump + AES-256 por stdin)
         env:
           SUPABASE_DIRECT_DB_URL: ${{ secrets.SUPABASE_DIRECT_DB_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
@@ -50,9 +49,9 @@ jobs:
             --schema=public \
             -f "/tmp/medisync-backup/medisync_db_${DATE_TAG}.dump"
 
-          gpg --batch --yes --symmetric \
+          printf '%s' "$BACKUP_ENCRYPTION_KEY" | gpg --batch --yes --symmetric \
             --cipher-algo AES256 \
-            --passphrase "$BACKUP_ENCRYPTION_KEY" \
+            --passphrase-fd 0 \
             -o "/tmp/medisync-backup/medisync_db_${DATE_TAG}.dump.gpg" \
             "/tmp/medisync-backup/medisync_db_${DATE_TAG}.dump"
 
@@ -71,6 +70,7 @@ jobs:
           fi
           DEST_REMOTE="${RCLONE_DEST_REMOTE:-backup-dest:medisync-backups}"
           S3_REMOTE="${SUPABASE_S3_REMOTE:-supabase-s3:documentos-medicos}"
+          DEST_NAME="${DEST_REMOTE%%:*}"
 
           mkdir -p ~/.config/rclone
           printf '%s' "$RCLONE_CONFIG_DATA" > ~/.config/rclone/rclone.conf
@@ -90,13 +90,18 @@ jobs:
             fi
           fi
 
-          # 2. Sincronización incremental de PDFs/imágenes (solo descarga archivos nuevos para cuidar egress de 5 GB/mes)
+          # 2. Sincronización incremental de PDFs/imágenes exigiendo remote cifrado (type = crypt)
           if rclone listremotes | grep -q '^supabase-s3:'; then
-            rclone copy "$S3_REMOTE" "${DEST_REMOTE}/storage/current" \
-              --backup-dir "${DEST_REMOTE}/storage/archive/${DATE_TAG}" \
-              --transfers 2 \
-              --checkers 4
-            rclone delete --min-age 30d "${DEST_REMOTE}/storage/archive/"
+            if rclone config show "$DEST_NAME" | grep -q 'type = crypt'; then
+              rclone copy "$S3_REMOTE" "${DEST_REMOTE}/storage/current" \
+                --backup-dir "${DEST_REMOTE}/storage/archive/${DATE_TAG}" \
+                --transfers 2 \
+                --checkers 4
+              rclone delete --min-age 30d "${DEST_REMOTE}/storage/archive/"
+            else
+              echo "ADVERTENCIA: El remote '$DEST_NAME' no es de tipo 'crypt'. Por seguridad clínica (PHI), omitiendo copia sin cifrar de Storage."
+              exit 1
+            fi
           fi
 
       - name: Limpiar temporales

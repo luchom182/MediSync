@@ -106,6 +106,12 @@ const login = async (req, res, next) => {
       });
     }
 
+    const lengthErr = checkMaxLength([
+      ['email', email, 254],
+      ['password', password, 128]
+    ]);
+    if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
+
     const user = await get('SELECT * FROM users WHERE LOWER(email) = ?', [email]);
     if (!user) {
       await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
@@ -213,13 +219,16 @@ const googleAuth = async (req, res, next) => {
           success: false,
           error: 'La identidad de Google no coincide con la cuenta registrada para este correo.'
         });
-      } else {
+      } else if (avatar_url && avatar_url !== user.avatar_url) {
         await run(
-          'UPDATE users SET avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
+          'UPDATE users SET avatar_url = ? WHERE id = ?',
           [avatar_url, user.id]
         );
+        user = { ...user, avatar_url };
       }
-      user = await get('SELECT id, nombre, email, rol, avatar_url, token_version, created_at FROM users WHERE id = ?', [user.id]);
+      if (!user.google_id) {
+        user = await get('SELECT id, nombre, email, rol, avatar_url, token_version, created_at FROM users WHERE id = ?', [user.id]);
+      }
     } else {
       const randomPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
       const result = await run(

@@ -57,7 +57,19 @@ const getCitas = async (req, res, next) => {
 
     let sql = `
       SELECT 
-        c.*,
+        c.id,
+        c.user_id,
+        c.familiar_id,
+        c.tipo,
+        c.titulo,
+        c.especialidad,
+        c.doctor,
+        c.fecha,
+        c.hora,
+        c.lugar,
+        c.estado,
+        c.google_calendar_event_id,
+        c.created_at,
         f.nombre AS familiar_nombre,
         f.parentesco AS familiar_parentesco,
         f.color_tag AS familiar_color,

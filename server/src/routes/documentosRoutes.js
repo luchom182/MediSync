@@ -30,11 +30,17 @@ const downloadLimiter = createRateLimiter({
   message: 'Demasiadas descargas de archivos. Espera unos minutos e intenta nuevamente.'
 });
 
-// Verificar propiedad del documento antes de escribir el archivo temporal en disco
+const writeLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Demasiadas modificaciones de documentos. Espera unos minutos e intenta nuevamente.'
+});
+
+// Verificar propiedad del documento antes de escribir el archivo temporal en disco (y reusar en el controlador)
 const verifyDocOwnership = async (req, res, next) => {
   try {
     const owned = await get(
-      `SELECT d.id
+      `SELECT d.*, c.user_id
        FROM documentos d
        JOIN citas c ON d.cita_id = c.id
        WHERE d.id = ? AND c.user_id = ?`,
@@ -43,6 +49,7 @@ const verifyDocOwnership = async (req, res, next) => {
     if (!owned) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
     }
+    req.ownedDoc = owned;
     next();
   } catch (err) {
     next(err);
@@ -73,11 +80,11 @@ const upload = multer({
 router.use(verifyToken);
 
 router.get('/', noStoreHeader, getAllDocumentos);
-router.patch('/:id/toggle', validateNumericId('id'), toggleDocumento);
+router.patch('/:id/toggle', writeLimiter, validateNumericId('id'), toggleDocumento);
 router.post('/:id/file', uploadLimiter, validateNumericId('id'), verifyDocOwnership, upload.single('file'), uploadDocumentoFile);
 router.get('/:id/file', downloadLimiter, noStoreHeader, validateNumericId('id'), getDocumentoFileUrl);
 router.get('/:id/file/download', downloadLimiter, noStoreHeader, validateNumericId('id'), downloadDocumentoFile);
-router.delete('/:id/file', validateNumericId('id'), deleteDocumentoFile);
-router.delete('/:id', validateNumericId('id'), deleteDocumento);
+router.delete('/:id/file', writeLimiter, validateNumericId('id'), deleteDocumentoFile);
+router.delete('/:id', writeLimiter, validateNumericId('id'), deleteDocumento);
 
 module.exports = router;

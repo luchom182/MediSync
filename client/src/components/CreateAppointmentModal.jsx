@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { getLocalTodayYmd } from '../utils/dateUtils';
 import { TIPOS, ESPECIALIDADES } from '../utils/constants';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export const CreateAppointmentModal = ({
   isOpen,
@@ -41,14 +42,8 @@ export const CreateAppointmentModal = ({
     }
   }, [isOpen, initialDate]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef(null);
+  useModalA11y(isOpen, onClose, dialogRef);
 
   if (!isOpen) return null;
 
@@ -59,15 +54,29 @@ export const CreateAppointmentModal = ({
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === 'tipo') {
-      setFormData((prev) => ({
-        ...prev,
-        tipo: value,
-        especialidad: value === 'Medicamento' && prev.especialidad === 'Medicina General'
-          ? 'Farmacia / Medicación'
-          : prev.especialidad,
-        fecha: value === 'Medicamento' ? '' : prev.fecha,
-        hora: value === 'Medicamento' ? '' : prev.hora
-      }));
+      setFormData((prev) => {
+        const switchingToMed = value === 'Medicamento';
+        const leavingMed = prev.tipo === 'Medicamento' && value !== 'Medicamento';
+        return {
+          ...prev,
+          tipo: value,
+          especialidad: switchingToMed && prev.especialidad === 'Medicina General'
+            ? 'Farmacia / Medicación'
+            : leavingMed && prev.especialidad === 'Farmacia / Medicación'
+              ? 'Medicina General'
+              : prev.especialidad,
+          fecha: switchingToMed
+            ? ''
+            : leavingMed && prev.estado === 'Pendiente'
+              ? (prev.fecha || initialDate || todayStr)
+              : prev.fecha,
+          hora: switchingToMed
+            ? ''
+            : leavingMed && prev.estado === 'Pendiente'
+              ? (prev.hora || '09:00')
+              : prev.hora
+        };
+      });
       return;
     }
     setFormData({ ...formData, [name]: value });
@@ -121,6 +130,8 @@ export const CreateAppointmentModal = ({
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-modal-title"
@@ -131,7 +142,7 @@ export const CreateAppointmentModal = ({
           <h2 id="create-modal-title" className="font-serif" style={{ fontSize: '1.3rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
             Nuevo registro médico
           </h2>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>
@@ -143,6 +154,26 @@ export const CreateAppointmentModal = ({
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Tipo y Especialidad primero para adaptar el formulario */}
+          <div className="form-row-2">
+            <div>
+              <label htmlFor="create-tipo" className="field-label">Tipo</label>
+              <select id="create-tipo" name="tipo" value={formData.tipo} onChange={handleChange} className="input-field">
+                {TIPOS.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="create-especialidad" className="field-label">Especialidad / Área</label>
+              <select id="create-especialidad" name="especialidad" value={formData.especialidad} onChange={handleChange} className="input-field">
+                {ESPECIALIDADES.map((esp) => (
+                  <option key={esp} value={esp}>{esp}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {/* Estado rápido: Programada vs Por agendar */}
           <div style={{
             display: 'grid',
@@ -197,7 +228,7 @@ export const CreateAppointmentModal = ({
           {/* Selector de Paciente */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-              <label className="field-label" style={{ marginBottom: 0 }}>Paciente</label>
+              <label htmlFor="create-familiar" className="field-label" style={{ marginBottom: 0 }}>Paciente</label>
               <button
                 type="button"
                 onClick={() => { onClose(); onOpenFamilyManager(); }}
@@ -208,7 +239,7 @@ export const CreateAppointmentModal = ({
                 <span>Gestionar familiares</span>
               </button>
             </div>
-            <select name="familiar_id" value={formData.familiar_id} onChange={handleChange} className="input-field">
+            <select id="create-familiar" name="familiar_id" value={formData.familiar_id} onChange={handleChange} className="input-field">
               <option value="">Para mí (Titular de la cuenta)</option>
               {familiares.map((fam) => (
                 <option key={fam.id} value={fam.id}>
@@ -218,29 +249,10 @@ export const CreateAppointmentModal = ({
             </select>
           </div>
 
-          {/* Tipo y Especialidad */}
-          <div className="form-row-2">
-            <div>
-              <label className="field-label">Tipo</label>
-              <select name="tipo" value={formData.tipo} onChange={handleChange} className="input-field">
-                {TIPOS.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="field-label">Especialidad / Área</label>
-              <select name="especialidad" value={formData.especialidad} onChange={handleChange} className="input-field">
-                {ESPECIALIDADES.map((esp) => (
-                  <option key={esp} value={esp}>{esp}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div>
-            <label className="field-label">{isMedicamento ? 'Nombre del medicamento *' : 'Título o motivo *'}</label>
+            <label htmlFor="create-titulo" className="field-label">{isMedicamento ? 'Nombre del medicamento *' : 'Título o motivo *'}</label>
             <input
+              id="create-titulo"
               type="text"
               name="titulo"
               placeholder={isMedicamento ? 'Ej: Furoato de Fluticasona spray nasal' : 'Ej: Control Neurocirugía nivel 3 o Radiografía de columna'}
@@ -254,8 +266,9 @@ export const CreateAppointmentModal = ({
           {!isPorAgendar && (
             <div className="form-row-2">
               <div>
-                <label className="field-label">Fecha {isMedicamento ? '(opcional)' : '*'}</label>
+                <label htmlFor="create-fecha" className="field-label">Fecha {isMedicamento ? '(opcional)' : '*'}</label>
                 <input
+                  id="create-fecha"
                   type="date"
                   name="fecha"
                   value={formData.fecha}
@@ -265,8 +278,9 @@ export const CreateAppointmentModal = ({
                 />
               </div>
               <div>
-                <label className="field-label">Hora {isMedicamento ? '(opcional)' : '*'}</label>
+                <label htmlFor="create-hora" className="field-label">Hora {isMedicamento ? '(opcional)' : '*'}</label>
                 <input
+                  id="create-hora"
                   type="time"
                   name="hora"
                   value={formData.hora}
@@ -280,10 +294,11 @@ export const CreateAppointmentModal = ({
 
           <div className="form-row-2">
             <div>
-              <label className="field-label">
+              <label htmlFor="create-doctor" className="field-label">
                 {isMedicamento ? 'Médico que formula (opcional)' : `Médico / Especialista ${isPorAgendar ? '(opcional)' : ''}`}
               </label>
               <input
+                id="create-doctor"
                 type="text"
                 name="doctor"
                 placeholder="Ej: Dr. Carlos Mendoza"
@@ -293,10 +308,11 @@ export const CreateAppointmentModal = ({
               />
             </div>
             <div>
-              <label className="field-label">
+              <label htmlFor="create-lugar" className="field-label">
                 {isMedicamento ? 'Farmacia / Dispensario (opcional)' : `Lugar / Clínica ${isPorAgendar ? '(opcional)' : '*'}`}
               </label>
               <input
+                id="create-lugar"
                 type="text"
                 name="lugar"
                 placeholder={isMedicamento ? 'Ej: Helpharma, Cruz Verde...' : 'Ej: Clínica de Occidente'}
@@ -309,8 +325,9 @@ export const CreateAppointmentModal = ({
           </div>
 
           <div>
-            <label className="field-label">Indicaciones, remisiones o notas (opcional)</label>
+            <label htmlFor="create-notas" className="field-label">Indicaciones, remisiones o notas (opcional)</label>
             <textarea
+              id="create-notas"
               name="notas"
               rows={2}
               placeholder="Ej: Pedir cita para enero, ir en ayunas, llevar orden impresa..."

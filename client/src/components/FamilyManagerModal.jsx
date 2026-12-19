@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Users, UserPlus, Trash2, Pencil, Check } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { EDITORIAL_FAMILY_COLORS } from '../utils/dateUtils';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 const EMPTY_FORM = {
   nombre: '',
@@ -26,14 +27,8 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef(null);
+  useModalA11y(isOpen, onClose, dialogRef);
 
   if (!isOpen) return null;
 
@@ -119,6 +114,8 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="family-modal-title"
@@ -132,7 +129,7 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
               Núcleo familiar
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="btn-ghost" style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }} aria-label="Cerrar">
             <X size={19} />
           </button>
         </div>
@@ -142,7 +139,7 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
         </p>
 
         {error && (
-          <div style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
+          <div role="alert" style={{ padding: '10px 13px', backgroundColor: 'var(--status-cancelled-bg)', color: 'var(--status-cancelled)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem', fontWeight: 600, marginBottom: '14px' }}>
             {error}
           </div>
         )}
@@ -177,10 +174,24 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-                    <button type="button" onClick={() => handleStartEdit(fam)} className="btn-ghost" style={{ padding: '6px' }} title="Editar">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(fam)}
+                      className="btn-ghost"
+                      style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }}
+                      title="Editar"
+                      aria-label={`Editar a ${fam.nombre}`}
+                    >
                       <Pencil size={15} />
                     </button>
-                    <button type="button" onClick={() => handleDelete(fam)} className="btn-ghost" style={{ padding: '6px' }} title="Eliminar">
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(fam)}
+                      className="btn-ghost"
+                      style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }}
+                      title="Eliminar"
+                      aria-label={`Eliminar a ${fam.nombre}`}
+                    >
                       <Trash2 size={15} />
                     </button>
                   </div>
@@ -209,8 +220,9 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div>
-              <label className="field-label">Nombre completo *</label>
+              <label htmlFor="fam-nombre" className="field-label">Nombre completo *</label>
               <input
+                id="fam-nombre"
                 type="text"
                 name="nombre"
                 placeholder="Ej: Carmenza Muñoz"
@@ -223,8 +235,8 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">Parentesco *</label>
-                <select name="parentesco" value={formData.parentesco} onChange={handleChange} className="input-field">
+                <label htmlFor="fam-parentesco" className="field-label">Parentesco *</label>
+                <select id="fam-parentesco" name="parentesco" value={formData.parentesco} onChange={handleChange} className="input-field">
                   <option value="Madre">Madre</option>
                   <option value="Padre">Padre</option>
                   <option value="Cónyuge">Cónyuge / Esposo(a)</option>
@@ -235,8 +247,9 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
                 </select>
               </div>
               <div>
-                <label className="field-label">Documento (opcional)</label>
+                <label htmlFor="fam-documento" className="field-label">Documento (opcional)</label>
                 <input
+                  id="fam-documento"
                   type="text"
                   name="documento_identidad"
                   placeholder="Cédula o TI"
@@ -248,20 +261,21 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
             </div>
 
             <div>
-              <label className="field-label">Color identificador</label>
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span className="field-label">Color identificador</span>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                 {EDITORIAL_FAMILY_COLORS.map((c) => {
                   const selected = formData.color_tag === c.hex;
                   return (
                     <button
                       key={c.hex}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setFormData({ ...formData, color_tag: c.hex })}
                       title={c.label}
                       aria-label={`Color ${c.label}`}
                       style={{
-                        width: '28px',
-                        height: '28px',
+                        width: '34px',
+                        height: '34px',
                         borderRadius: '50%',
                         backgroundColor: c.hex,
                         border: selected ? '2px solid var(--ink-primary)' : '2px solid transparent',
@@ -270,7 +284,7 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
                         alignItems: 'center',
                         justifyContent: 'center',
                         transition: 'transform 0.15s ease',
-                        transform: selected ? 'scale(1.1)' : 'scale(1)'
+                        transform: selected ? 'scale(1.08)' : 'scale(1)'
                       }}
                     >
                       {selected && <Check size={14} color="#fff" strokeWidth={3} />}

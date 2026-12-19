@@ -348,6 +348,7 @@ export const DashboardPage = () => {
               <section
                 role="button"
                 tabIndex={0}
+                aria-label={`${nextUpcomingCita.tipo === 'Medicamento' ? 'Próxima entrega' : 'Próxima cita'}: ${nextUpcomingCita.titulo}${heroDate ? `, ${heroDate.full}` : ''}`}
                 className="hero-pass"
                 onClick={() => setSelectedCitaId(nextUpcomingCita.id)}
                 onKeyDown={(e) => {
@@ -526,7 +527,7 @@ export const DashboardPage = () => {
                       onClick={() => setSearchQuery('')}
                       aria-label="Limpiar búsqueda"
                       className="btn-ghost"
-                      style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', padding: '4px' }}
+                      style={{ position: 'absolute', right: '2px', top: '50%', transform: 'translateY(-50%)', minWidth: '36px', minHeight: '36px', padding: '6px' }}
                     >
                       <X size={15} />
                     </button>
@@ -537,7 +538,7 @@ export const DashboardPage = () => {
                   value={selectedTypeFilter}
                   onChange={(e) => setSelectedTypeFilter(e.target.value)}
                   className="input-field"
-                  style={{ width: 'auto', minWidth: '145px' }}
+                  style={{ flex: '1 1 145px', maxWidth: '220px' }}
                   aria-label="Filtrar por tipo"
                 >
                   <option value="Todos">Todos los tipos</option>
@@ -553,6 +554,7 @@ export const DashboardPage = () => {
               <div className="chip-row">
                 <button
                   type="button"
+                  aria-pressed={selectedFamiliarFilter === 'todos'}
                   onClick={() => setSelectedFamiliarFilter('todos')}
                   className={`filter-chip ${selectedFamiliarFilter === 'todos' ? 'active' : ''}`}
                 >
@@ -560,6 +562,7 @@ export const DashboardPage = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={selectedFamiliarFilter === 'titular'}
                   onClick={() => setSelectedFamiliarFilter('titular')}
                   className={`filter-chip ${selectedFamiliarFilter === 'titular' ? 'active' : ''}`}
                 >
@@ -569,6 +572,7 @@ export const DashboardPage = () => {
                   <button
                     key={fam.id}
                     type="button"
+                    aria-pressed={selectedFamiliarFilter === String(fam.id)}
                     onClick={() => setSelectedFamiliarFilter(String(fam.id))}
                     className={`filter-chip ${selectedFamiliarFilter === String(fam.id) ? 'active' : ''}`}
                   >
@@ -591,6 +595,7 @@ export const DashboardPage = () => {
                   <button
                     key={tab.id}
                     type="button"
+                    aria-pressed={selectedStatusFilter === tab.id}
                     onClick={() => setSelectedStatusFilter(tab.id)}
                     style={{
                       padding: '6px 12px',

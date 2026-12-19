@@ -6,10 +6,12 @@ const {
   deleteMedicalFile
 } = require('../services/storageService');
 const { POSITIVE_INT_REGEX, checkMaxLength } = require('../middlewares/validateMiddleware');
-const { invalidateStorageUsageCache } = require('../services/usageService');
+const { getStorageUsage, invalidateStorageUsageCache } = require('../services/usageService');
 
 const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
 const MAX_PAGE_LIMIT = 200;
+const MAX_DOCS_PER_CITA = 30;
+const STORAGE_HARD_QUOTA_PCT = 95;
 const PUBLIC_DOC_COLUMNS = 'id, cita_id, nombre, categoria, completado, file_name, file_mime, file_size, created_at';
 
 const sanitizeDocResponse = (doc) => {
@@ -109,6 +111,9 @@ const getAllDocumentos = async (req, res, next) => {
         sql += ' OFFSET ?';
         params.push(parsedOffset);
       }
+    } else {
+      sql += ' LIMIT ?';
+      params.push(MAX_PAGE_LIMIT);
     }
 
     const documentos = await query(sql, params);
@@ -183,6 +188,14 @@ const addDocumento = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
 
+    const countRow = await get('SELECT COUNT(*) AS cnt FROM documentos WHERE cita_id = ?', [citaId]);
+    if (Number(countRow?.cnt) >= MAX_DOCS_PER_CITA) {
+      return res.status(400).json({
+        success: false,
+        error: `No se pueden incluir más de ${MAX_DOCS_PER_CITA} documentos por cita.`
+      });
+    }
+
     const result = await run(
       'INSERT INTO documentos (cita_id, nombre, categoria, completado) VALUES (?, ?, ?, 0)',
       [citaId, nombre, categoria]
@@ -213,9 +226,20 @@ const uploadDocumentoFile = async (req, res, next) => {
       });
     }
 
-    const doc = await findOwnedDocument(docId, userId);
+    const doc = req.ownedDoc || (await findOwnedDocument(docId, userId));
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    // Proteger cuota gratuita antes de subir a Storage
+    if (process.env.NODE_ENV !== 'test') {
+      const usage = await getStorageUsage(userId);
+      if (usage.storage.percent >= STORAGE_HARD_QUOTA_PCT) {
+        return res.status(507).json({
+          success: false,
+          error: 'El almacenamiento gratuito alcanzó el límite de seguridad (95%). Elimina archivos antiguos antes de subir nuevos.'
+        });
+      }
     }
 
     const uploaded = await uploadMedicalFile({
@@ -345,9 +369,20 @@ const deleteDocumentoFile = async (req, res, next) => {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    const doc = await findOwnedDocument(docId, userId);
+    const doc = req.ownedDoc || (await findOwnedDocument(docId, userId));
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    // Proteger cuota gratuita antes de subir a Storage
+    if (process.env.NODE_ENV !== 'test') {
+      const usage = await getStorageUsage(userId);
+      if (usage.storage.percent >= STORAGE_HARD_QUOTA_PCT) {
+        return res.status(507).json({
+          success: false,
+          error: 'El almacenamiento gratuito alcanzó el límite de seguridad (95%). Elimina archivos antiguos antes de subir nuevos.'
+        });
+      }
     }
 
     if (doc.file_path) {
@@ -382,9 +417,20 @@ const deleteDocumento = async (req, res, next) => {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    const doc = await findOwnedDocument(docId, userId);
+    const doc = req.ownedDoc || (await findOwnedDocument(docId, userId));
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
+    }
+
+    // Proteger cuota gratuita antes de subir a Storage
+    if (process.env.NODE_ENV !== 'test') {
+      const usage = await getStorageUsage(userId);
+      if (usage.storage.percent >= STORAGE_HARD_QUOTA_PCT) {
+        return res.status(507).json({
+          success: false,
+          error: 'El almacenamiento gratuito alcanzó el límite de seguridad (95%). Elimina archivos antiguos antes de subir nuevos.'
+        });
+      }
     }
 
     if (doc.file_path) {

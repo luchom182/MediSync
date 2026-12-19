@@ -228,7 +228,7 @@ export const AuthPage = () => {
           </div>
         </div>
 
-        <p style={{ fontSize: '0.78rem', color: 'rgba(247, 245, 240, 0.58)' }}>
+        <p style={{ fontSize: '0.78rem', color: 'rgba(247, 245, 240, 0.78)' }}>
           Privacidad protegida con acceso autenticado y enlaces firmados.
         </p>
       </aside>
@@ -300,6 +300,7 @@ export const AuthPage = () => {
           }}>
             <button
               type="button"
+              aria-pressed={isLogin}
               onClick={() => { setIsLogin(true); setError(null); }}
               style={{
                 padding: '8px',
@@ -318,6 +319,7 @@ export const AuthPage = () => {
             </button>
             <button
               type="button"
+              aria-pressed={!isLogin}
               onClick={() => { setIsLogin(false); setError(null); }}
               style={{
                 padding: '8px',
@@ -337,7 +339,7 @@ export const AuthPage = () => {
           </div>
 
           {error && (
-            <div style={{
+            <div role="alert" style={{
               padding: '10px 13px',
               background: 'var(--status-cancelled-bg)',
               color: 'var(--status-cancelled)',
@@ -353,10 +355,11 @@ export const AuthPage = () => {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {!isLogin && (
               <div>
-                <label className="field-label">Nombre completo</label>
+                <label htmlFor="auth-nombre" className="field-label">Nombre completo</label>
                 <div style={{ position: 'relative' }}>
                   <User size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
                   <input
+                    id="auth-nombre"
                     type="text"
                     name="nombre"
                     placeholder="Tu nombre completo"
@@ -371,10 +374,11 @@ export const AuthPage = () => {
             )}
 
             <div>
-              <label className="field-label">Correo electrónico</label>
+              <label htmlFor="auth-email" className="field-label">Correo electrónico</label>
               <div style={{ position: 'relative' }}>
                 <Mail size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
                 <input
+                  id="auth-email"
                   type="email"
                   name="email"
                   placeholder="ejemplo@gmail.com"
@@ -388,12 +392,13 @@ export const AuthPage = () => {
             </div>
 
             <div>
-              <label className="field-label">
+              <label htmlFor="auth-password" className="field-label">
                 Contraseña {!isLogin && <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(mín. 8 caracteres)</span>}
               </label>
               <div style={{ position: 'relative' }}>
                 <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
                 <input
+                  id="auth-password"
                   type="password"
                   name="password"
                   placeholder="••••••••"

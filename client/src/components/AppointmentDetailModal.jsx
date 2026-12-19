@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save, Share2, Pill } from 'lucide-react';
 import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { formatDateParts, formatHourShort } from '../utils/dateUtils';
 import { TIPOS, ESTADOS, ESPECIALIDADES, getEstadoLabel } from '../utils/constants';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 const buildEditForm = (c) => ({
   familiar_id: c.familiar_id ? String(c.familiar_id) : '',
@@ -121,14 +122,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
     [onUpdate]
   );
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef(null);
+  useModalA11y(isOpen, onClose, dialogRef);
 
   if (!isOpen) return null;
 
@@ -237,6 +232,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-modal-title"
@@ -264,13 +261,13 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 type="button"
                 onClick={() => setIsEditing(true)}
                 className="btn-secondary"
-                style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+                style={{ padding: '6px 10px', fontSize: '0.78rem', minHeight: '36px' }}
               >
                 <Pencil size={13} />
                 <span>Editar</span>
               </button>
             )}
-            <button type="button" onClick={onClose} className="btn-ghost" style={{ padding: '6px' }} aria-label="Cerrar">
+            <button type="button" onClick={onClose} className="btn-ghost" style={{ minWidth: '40px', minHeight: '40px', padding: '8px' }} aria-label="Cerrar">
               <X size={19} />
             </button>
           </div>
@@ -278,18 +275,28 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '14px 0' }}>
+            <h2 id="detail-modal-title" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+              Cargando detalle del registro
+            </h2>
             <div className="skeleton" style={{ height: '24px', width: '75%' }} />
             <div className="skeleton" style={{ height: '16px', width: '45%' }} />
             <div className="skeleton" style={{ height: '90px' }} />
           </div>
         ) : error ? (
-          <div style={{ color: 'var(--status-cancelled)', padding: '16px', textAlign: 'center', fontWeight: 600 }}>{error}</div>
+          <div role="alert" style={{ color: 'var(--status-cancelled)', padding: '16px', textAlign: 'center', fontWeight: 600 }}>
+            <h2 id="detail-modal-title" style={{ fontSize: '1rem', marginBottom: '6px' }}>No se pudo cargar el registro</h2>
+            <p>{error}</p>
+          </div>
         ) : citaDetail && isEditing ? (
           <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h2 id="detail-modal-title" className="font-serif" style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+              Editar registro
+            </h2>
             <div className="form-row-2">
               <div>
-                <label className="field-label">Paciente</label>
+                <label htmlFor="edit-familiar" className="field-label">Paciente</label>
                 <select
+                  id="edit-familiar"
                   value={editForm.familiar_id}
                   onChange={(e) => setEditForm({ ...editForm, familiar_id: e.target.value })}
                   className="input-field"
@@ -303,8 +310,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 </select>
               </div>
               <div>
-                <label className="field-label">Estado</label>
+                <label htmlFor="edit-estado" className="field-label">Estado</label>
                 <select
+                  id="edit-estado"
                   value={editForm.estado}
                   onChange={(e) => setEditForm({ ...editForm, estado: e.target.value })}
                   className="input-field"
@@ -318,8 +326,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">Tipo</label>
+                <label htmlFor="edit-tipo" className="field-label">Tipo</label>
                 <select
+                  id="edit-tipo"
                   value={editForm.tipo}
                   onChange={(e) => setEditForm({ ...editForm, tipo: e.target.value })}
                   className="input-field"
@@ -330,8 +339,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 </select>
               </div>
               <div>
-                <label className="field-label">Especialidad</label>
+                <label htmlFor="edit-especialidad" className="field-label">Especialidad</label>
                 <select
+                  id="edit-especialidad"
                   value={editForm.especialidad}
                   onChange={(e) => setEditForm({ ...editForm, especialidad: e.target.value })}
                   className="input-field"
@@ -347,8 +357,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
             </div>
 
             <div>
-              <label className="field-label">{editForm.tipo === 'Medicamento' ? 'Nombre del medicamento *' : 'Título / Motivo *'}</label>
+              <label htmlFor="edit-titulo" className="field-label">{editForm.tipo === 'Medicamento' ? 'Nombre del medicamento *' : 'Título / Motivo *'}</label>
               <input
+                id="edit-titulo"
                 type="text"
                 value={editForm.titulo}
                 onChange={(e) => setEditForm({ ...editForm, titulo: e.target.value })}
@@ -359,8 +370,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">Fecha {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
+                <label htmlFor="edit-fecha" className="field-label">Fecha {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
                 <input
+                  id="edit-fecha"
                   type="date"
                   value={editForm.fecha}
                   onChange={(e) => setEditForm({ ...editForm, fecha: e.target.value })}
@@ -369,8 +381,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 />
               </div>
               <div>
-                <label className="field-label">Hora {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
+                <label htmlFor="edit-hora" className="field-label">Hora {isEditOptionalSchedule ? '(opcional)' : '*'}</label>
                 <input
+                  id="edit-hora"
                   type="time"
                   value={editForm.hora}
                   onChange={(e) => setEditForm({ ...editForm, hora: e.target.value })}
@@ -382,8 +395,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             <div className="form-row-2">
               <div>
-                <label className="field-label">{editForm.tipo === 'Medicamento' ? 'Médico que formula' : 'Médico / Especialista'}</label>
+                <label htmlFor="edit-doctor" className="field-label">{editForm.tipo === 'Medicamento' ? 'Médico que formula' : 'Médico / Especialista'}</label>
                 <input
+                  id="edit-doctor"
                   type="text"
                   value={editForm.doctor}
                   onChange={(e) => setEditForm({ ...editForm, doctor: e.target.value })}
@@ -391,10 +405,11 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                 />
               </div>
               <div>
-                <label className="field-label">
+                <label htmlFor="edit-lugar" className="field-label">
                   {editForm.tipo === 'Medicamento' ? 'Farmacia / Dispensario (opcional)' : `Lugar / Clínica ${isEditPorAgendar ? '(opcional)' : '*'}`}
                 </label>
                 <input
+                  id="edit-lugar"
                   type="text"
                   value={editForm.lugar}
                   onChange={(e) => setEditForm({ ...editForm, lugar: e.target.value })}
@@ -405,8 +420,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
             </div>
 
             <div>
-              <label className="field-label">Notas e indicaciones</label>
+              <label htmlFor="edit-notas" className="field-label">Notas e indicaciones</label>
               <textarea
+                id="edit-notas"
                 rows={2}
                 value={editForm.notas}
                 onChange={(e) => setEditForm({ ...editForm, notas: e.target.value })}
@@ -447,9 +463,9 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
             {/* Selector rápido de estado */}
             <div style={{ marginBottom: '16px' }}>
-              <label className="field-label" style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <span className="field-label" style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Estado
-              </label>
+              </span>
               <div className="status-grid-4">
                 {ESTADOS.map((st) => {
                   const active = citaDetail.estado === st;
@@ -457,6 +473,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
                     <button
                       key={st}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => handleStatusChange(st)}
                       style={{
                         padding: '7px 4px',

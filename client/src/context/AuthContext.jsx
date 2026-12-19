@@ -37,9 +37,9 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(() => {
-    // Revocar token_version en el servidor (best-effort sin bloquear) antes de limpiar localStorage
+    // Revocar token_version en el servidor (keepalive evita cancelación al cerrar pestaña)
     if (localStorage.getItem('token')) {
-      api.post('/auth/logout', {}).catch(() => {});
+      api.post('/auth/logout', {}, { keepalive: true }).catch(() => {});
     }
     clearSession();
   }, [clearSession]);

@@ -16,12 +16,13 @@ const toYmd = (date) => {
   return `${y}-${m}-${d}`;
 };
 
-export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
+export const CalendarView = React.memo(({ citas, onSelectCita, onCreateForDate }) => {
   const today = new Date();
   const todayKey = toYmd(today);
 
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState(todayKey);
+  const selectedDateFormatted = useMemo(() => formatDateParts(selectedDate)?.full || selectedDate, [selectedDate]);
 
   // Agrupar citas por fecha YYYY-MM-DD
   const citasByDate = useMemo(() => {
@@ -56,11 +57,12 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
 
   const selectedDayCitas = citasByDate[selectedDate] || [];
 
-  const goPrevMonth = () => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1));
-  const goNextMonth = () => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1));
+  const goPrevMonth = () => setCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+  const goNextMonth = () => setCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
   const goToday = () => {
-    setCursor(new Date(today.getFullYear(), today.getMonth(), 1));
-    setSelectedDate(todayKey);
+    const now = new Date();
+    setCursor(new Date(now.getFullYear(), now.getMonth(), 1));
+    setSelectedDate(toYmd(now));
   };
 
   return (
@@ -79,7 +81,7 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
       <div className="surface-card" style={{ padding: '18px', marginBottom: '20px' }}>
         {/* Encabezado mes */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-          <button type="button" onClick={goPrevMonth} className="btn-ghost" aria-label="Mes anterior">
+          <button type="button" onClick={goPrevMonth} className="btn-ghost" aria-label="Mes anterior" style={{ minWidth: '40px', minHeight: '40px' }}>
             <ChevronLeft size={18} />
           </button>
 
@@ -87,7 +89,7 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
             {MONTH_NAMES[cursor.getMonth()]} {cursor.getFullYear()}
           </h2>
 
-          <button type="button" onClick={goNextMonth} className="btn-ghost" aria-label="Mes siguiente">
+          <button type="button" onClick={goNextMonth} className="btn-ghost" aria-label="Mes siguiente" style={{ minWidth: '40px', minHeight: '40px' }}>
             <ChevronRight size={18} />
           </button>
         </div>
@@ -144,7 +146,7 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
       {/* Lista del día seleccionado */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', gap: '10px', flexWrap: 'wrap' }}>
         <h3 className="font-serif" style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-          Citas del {formatDateParts(selectedDate)?.full || selectedDate}
+          Citas del {selectedDateFormatted}
         </h3>
         <button
           type="button"
@@ -173,4 +175,6 @@ export const CalendarView = ({ citas, onSelectCita, onCreateForDate }) => {
       )}
     </div>
   );
-};
+});
+
+CalendarView.displayName = 'CalendarView';

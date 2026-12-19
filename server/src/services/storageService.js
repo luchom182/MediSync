@@ -74,10 +74,8 @@ const sanitizeFileName = (originalName, mimeType) => {
   return `${base}${ext}`;
 };
 
-const ensureLocalDir = (dirPath) => {
-  if (!fs.existsSync(dirPath)) {
-    fs.mkdirSync(dirPath, { recursive: true });
-  }
+const ensureLocalDir = async (dirPath) => {
+  await fs.promises.mkdir(dirPath, { recursive: true });
 };
 
 const resolveSafeLocalPath = (relativeKey) => {
@@ -163,7 +161,7 @@ const uploadMedicalFile = async ({ userId, citaId, docId, filePath, buffer, orig
 
   // Respaldo privado local en desarrollo/pruebas
   const fullPath = resolveSafeLocalPath(objectKey);
-  ensureLocalDir(path.dirname(fullPath));
+  await ensureLocalDir(path.dirname(fullPath));
   if (filePath) {
     await fs.promises.copyFile(filePath, fullPath);
   } else {
@@ -203,7 +201,9 @@ const getMedicalFileAccess = async (objectKey, fileName = null) => {
   }
 
   const fullPath = resolveSafeLocalPath(objectKey);
-  if (!fs.existsSync(fullPath)) {
+  try {
+    await fs.promises.access(fullPath, fs.constants.R_OK);
+  } catch {
     return null;
   }
 
@@ -232,11 +232,11 @@ const deleteMedicalFiles = async (objectKeys = []) => {
       keys.map(async (objectKey) => {
         try {
           const fullPath = resolveSafeLocalPath(objectKey);
-          if (fs.existsSync(fullPath)) {
-            await fs.promises.unlink(fullPath);
-          }
+          await fs.promises.unlink(fullPath);
         } catch (err) {
-          console.warn('[STORAGE CLEANUP WARNING]:', err.message);
+          if (err?.code !== 'ENOENT') {
+            console.warn('[STORAGE CLEANUP WARNING]:', err.message);
+          }
         }
       })
     );

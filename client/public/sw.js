@@ -2,6 +2,7 @@ const CACHE_NAME = 'medisync-shell-v3';
 const ASSETS_CACHE_NAME = 'medisync-assets-v3';
 const VALID_CACHES = [CACHE_NAME, ASSETS_CACHE_NAME];
 const MAX_ASSET_ENTRIES = 40;
+const MAX_SHELL_ENTRIES = 30;
 const PRECACHE_URLS = ['/', '/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 const trimCache = async (cacheName, maxEntries) => {
@@ -79,7 +80,7 @@ self.addEventListener('fetch', (event) => {
       const networkPromise = fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
-            cache.put(request, response.clone()).catch(() => {});
+            cache.put(request, response.clone()).then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES)).catch(() => {});
           }
           return response;
         })

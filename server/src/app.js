@@ -53,8 +53,9 @@ const jsonGzipCompression = (req, res, next) => {
       return originalJson(body);
     }
 
-    // Preservar ETag / 304 Not Modified en respuestas GET comprimidas
-    if (req.method === 'GET' || req.method === 'HEAD') {
+    // Preservar ETag / 304 Not Modified solo en respuestas GET cacheables (omitir si Cache-Control incluye no-store)
+    const cacheControl = String(res.getHeader('Cache-Control') || '');
+    if ((req.method === 'GET' || req.method === 'HEAD') && !/\bno-store\b/i.test(cacheControl)) {
       const etag = `W/"${Buffer.byteLength(serialized, 'utf8').toString(16)}-${crypto
         .createHash('sha1')
         .update(serialized)

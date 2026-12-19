@@ -83,12 +83,13 @@ export const api = {
     return handleResponse(response, Boolean(headers.Authorization));
   },
 
-  post: async (endpoint, body) => {
+  post: async (endpoint, body, options = {}) => {
     const headers = getHeaders();
     const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
       headers,
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      ...(options.keepalive ? { keepalive: true } : {})
     });
     return handleResponse(response, Boolean(headers.Authorization));
   },

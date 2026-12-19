@@ -16,15 +16,18 @@ export const DocumentsVaultView = ({
   const hasFreshCache = cachedVault && cachedVault.key === refreshKey;
   const [docs, setDocs] = useState(() => (hasFreshCache ? cachedVault.docs : []));
   const [loading, setLoading] = useState(!hasFreshCache);
+  const [loadError, setLoadError] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [patientFilter, setPatientFilter] = useState('todos');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [openingId, setOpeningId] = useState(null);
 
   useEffect(() => {
-    if (cachedVault && cachedVault.key === refreshKey) {
+    if (retryCount === 0 && cachedVault && cachedVault.key === refreshKey) {
       setDocs(cachedVault.docs);
       setLoading(false);
+      setLoadError(null);
       return;
     }
 
@@ -33,6 +36,7 @@ export const DocumentsVaultView = ({
 
     const fetchVault = async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const res = await api.get('/documentos', { signal: controller.signal });
         if (!cancelled && res.success && res.documentos) {
@@ -41,7 +45,9 @@ export const DocumentsVaultView = ({
         }
       } catch (err) {
         if (!cancelled && err?.name !== 'AbortError') {
-          showToast(err.message || 'No se pudo cargar la bóveda de documentos.', 'error');
+          const msg = err.message || 'No se pudo cargar la bóveda de documentos.';
+          setLoadError(msg);
+          showToast(msg, 'error');
         }
       } finally {
         if (!cancelled) {
@@ -56,7 +62,7 @@ export const DocumentsVaultView = ({
       cancelled = true;
       controller.abort();
     };
-  }, [refreshKey, cachedVault, onCacheVault, showToast]);
+  }, [refreshKey, retryCount, cachedVault, onCacheVault, showToast]);
 
   const filteredDocs = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -122,7 +128,7 @@ export const DocumentsVaultView = ({
               onClick={() => setSearch('')}
               aria-label="Limpiar búsqueda"
               className="btn-ghost"
-              style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', padding: '4px' }}
+              style={{ position: 'absolute', right: '2px', top: '50%', transform: 'translateY(-50%)', minWidth: '36px', minHeight: '36px', padding: '6px' }}
             >
               <X size={15} />
             </button>
@@ -132,6 +138,7 @@ export const DocumentsVaultView = ({
         <div className="chip-row">
           <button
             type="button"
+            aria-pressed={patientFilter === 'todos'}
             onClick={() => setPatientFilter('todos')}
             className={`filter-chip ${patientFilter === 'todos' ? 'active' : ''}`}
           >
@@ -139,6 +146,7 @@ export const DocumentsVaultView = ({
           </button>
           <button
             type="button"
+            aria-pressed={patientFilter === 'titular'}
             onClick={() => setPatientFilter('titular')}
             className={`filter-chip ${patientFilter === 'titular' ? 'active' : ''}`}
           >
@@ -148,6 +156,7 @@ export const DocumentsVaultView = ({
             <button
               key={fam.id}
               type="button"
+              aria-pressed={patientFilter === String(fam.id)}
               onClick={() => setPatientFilter(String(fam.id))}
               className={`filter-chip ${patientFilter === String(fam.id) ? 'active' : ''}`}
             >
@@ -162,6 +171,13 @@ export const DocumentsVaultView = ({
         <div className="cards-grid two-col">
           <div className="skeleton" style={{ height: '130px' }} />
           <div className="skeleton" style={{ height: '130px' }} />
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="surface-card" style={{ padding: '32px 20px', textAlign: 'center' }}>
+          <p style={{ color: 'var(--status-cancelled)', fontWeight: 600, marginBottom: '12px' }}>{loadError}</p>
+          <button type="button" onClick={() => setRetryCount((c) => c + 1)} className="btn-secondary">
+            Reintentar
+          </button>
         </div>
       ) : filteredDocs.length > 0 ? (
         <div className="cards-grid two-col">

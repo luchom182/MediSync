@@ -21,6 +21,8 @@ services:
         value: documentos-medicos
       - key: DATABASE_URL
         sync: false
+      - key: PG_SSL_CA
+        sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: JWT_SECRET

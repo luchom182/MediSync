@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Database, HardDrive, AlertTriangle } from 'lucide-react';
 import { api } from '../services/api';
-import { formatFileSize } from '../utils/formatters';
 
 const STATUS_COLORS = {
   ok: 'var(--brand)',
-  warning: '#d97706',
-  critical: '#dc2626'
+  warning: 'var(--status-pending)',
+  critical: 'var(--status-cancelled)'
 };
+
+const CLIENT_CACHE_TTL_MS = 60 * 1000;
+let clientUsageCache = null;
 
 const UsageBar = ({ label, icon: Icon, usedMB, limitMB, percent, status, detail }) => {
   const barColor = STATUS_COLORS[status] || STATUS_COLORS.ok;
@@ -59,12 +61,29 @@ const UsageBar = ({ label, icon: Icon, usedMB, limitMB, percent, status, detail 
 };
 
 export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
-  const [usage, setUsage] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const hasFreshCache =
+    clientUsageCache &&
+    clientUsageCache.refreshKey === refreshKey &&
+    clientUsageCache.expiresAt > Date.now();
+
+  const [usage, setUsage] = useState(() => (hasFreshCache ? clientUsageCache.data : null));
+  const [loading, setLoading] = useState(!hasFreshCache);
   const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    if (
+      retryCount === 0 &&
+      clientUsageCache &&
+      clientUsageCache.refreshKey === refreshKey &&
+      clientUsageCache.expiresAt > Date.now()
+    ) {
+      setUsage(clientUsageCache.data);
+      setLoading(false);
+      setLoadError(false);
+      return;
+    }
+
     const controller = new AbortController();
     let cancelled = false;
 
@@ -74,6 +93,11 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
       .get('/users/storage-usage', { signal: controller.signal })
       .then((res) => {
         if (!cancelled && res.success && res.usage) {
+          clientUsageCache = {
+            refreshKey,
+            data: res.usage,
+            expiresAt: Date.now() + CLIENT_CACHE_TTL_MS
+          };
           setUsage(res.usage);
         }
       })
@@ -118,13 +142,13 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
         }}
       >
         <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-          Uso de espacio no disponible temporalmente (actualizando servidor).
+          Uso de espacio no disponible temporalmente.
         </span>
         <button
           type="button"
           onClick={() => setRetryCount((c) => c + 1)}
           className="btn-secondary"
-          style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+          style={{ padding: '6px 12px', fontSize: '0.78rem', minHeight: '36px' }}
         >
           Reintentar
         </button>
@@ -134,6 +158,7 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
 
   const { database, storage } = usage;
   const hasHighUsage = database.percent >= 80 || storage.percent >= 80;
+  const HeadingTag = compact ? 'h3' : 'h2';
 
   return (
     <section
@@ -160,11 +185,11 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
       }
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-muted)' }}>
+        <HeadingTag style={{ fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-muted)' }}>
           Uso de cuota gratuita
-        </h2>
-        <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-          Tus archivos: {storage.userFileCount} ({storage.userUsedMB} MB)
+        </HeadingTag>
+        <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
+          En tu cuenta: {storage.userFileCount} {storage.userFileCount === 1 ? 'archivo' : 'archivos'} ({storage.userUsedMB} MB)
         </span>
       </div>
 
@@ -190,11 +215,7 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
           limitMB={storage.limitMB}
           percent={storage.percent}
           status={storage.status}
-          detail={
-            storage.orphanBytesEstimate > 0
-              ? `${storage.fileCount} archivos totales · ~${formatFileSize(storage.orphanBytesEstimate)} sin referencia`
-              : `${storage.fileCount} archivos en almacenamiento privado`
-          }
+          detail={`${storage.fileCount} ${storage.fileCount === 1 ? 'archivo total' : 'archivos totales'} en la nube`}
         />
       </div>
 
