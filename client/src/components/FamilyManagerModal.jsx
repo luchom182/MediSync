@@ -11,35 +11,18 @@ const EMPTY_FORM = {
   color_tag: EDITORIAL_FAMILY_COLORS[0].hex
 };
 
-export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
+export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate }) => {
   const { showToast, confirm } = useToast();
-  const [familiares, setFamiliares] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchFamiliares = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.get('/familiares');
-      if (res.success && res.familiares) {
-        setFamiliares(res.familiares);
-      }
-    } catch (err) {
-      setError(err.message || 'Error al cargar miembros del grupo familiar.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (isOpen) {
       setEditingId(null);
       setFormData(EMPTY_FORM);
-      fetchFamiliares();
+      setError(null);
     }
   }, [isOpen]);
 
@@ -86,8 +69,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
           showToast('Familiar actualizado correctamente.', 'success');
           setEditingId(null);
           setFormData(EMPTY_FORM);
-          fetchFamiliares();
-          onUpdate();
+          onUpdate({ type: 'updated', familiar: res.familiar });
         }
       } else {
         const res = await api.post('/familiares', payload);
@@ -97,8 +79,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
             ...EMPTY_FORM,
             color_tag: EDITORIAL_FAMILY_COLORS[(familiares.length + 1) % EDITORIAL_FAMILY_COLORS.length].hex
           });
-          fetchFamiliares();
-          onUpdate();
+          onUpdate({ type: 'created', familiar: res.familiar });
         }
       }
     } catch (err) {
@@ -120,8 +101,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
       await api.delete(`/familiares/${fam.id}`);
       if (editingId === fam.id) handleCancelEdit();
       showToast(`${fam.nombre} fue eliminado del núcleo familiar.`, 'info');
-      fetchFamiliares();
-      onUpdate(fam.id);
+      onUpdate({ type: 'deleted', familiarId: fam.id });
     } catch (err) {
       showToast(err.message || 'Error al eliminar familiar.', 'error');
     }
@@ -157,9 +137,7 @@ export const FamilyManagerModal = ({ isOpen, onClose, onUpdate }) => {
             Integrantes registrados ({familiares.length})
           </h4>
 
-          {loading ? (
-            <div className="skeleton" style={{ height: '58px' }} />
-          ) : familiares.length > 0 ? (
+          {familiares.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {familiares.map((fam) => (
                 <div

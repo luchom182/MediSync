@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, Info, X, AlertTriangle, Loader2 } from 'lucide-react';
 
 const ToastContext = createContext();
 
-export const ToastProvider = ({ children }) => {
+// Componente hermano aislado para que toasts, confirmaciones y el waking banner nunca re-rendericen {children}
+const ToastOverlays = ({ controllerRef }) => {
   const [toasts, setToasts] = useState([]);
   const [confirmState, setConfirmState] = useState(null);
   const [isServerWaking, setIsServerWaking] = useState(false);
@@ -38,6 +39,8 @@ export const ToastProvider = ({ children }) => {
     });
   }, []);
 
+  controllerRef.current = { showToast, confirm };
+
   const handleConfirmChoice = (accepted) => {
     if (confirmResolverRef.current) {
       confirmResolverRef.current(accepted);
@@ -47,9 +50,7 @@ export const ToastProvider = ({ children }) => {
   };
 
   return (
-    <ToastContext.Provider value={{ showToast, confirm }}>
-      {children}
-
+    <>
       {/* Aviso amable si el servidor gratuito en Render tarda unos segundos en despertar */}
       {isServerWaking && (
         <div className="waking-banner" role="status">
@@ -125,6 +126,28 @@ export const ToastProvider = ({ children }) => {
           </div>
         </div>
       )}
+    </>
+  );
+};
+
+export const ToastProvider = ({ children }) => {
+  const controllerRef = useRef(null);
+
+  const showToast = useCallback((message, type = 'info', duration = 3600) => {
+    controllerRef.current?.showToast(message, type, duration);
+  }, []);
+
+  const confirm = useCallback((options) => {
+    if (!controllerRef.current) return Promise.resolve(false);
+    return controllerRef.current.confirm(options);
+  }, []);
+
+  const value = useMemo(() => ({ showToast, confirm }), [showToast, confirm]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <ToastOverlays controllerRef={controllerRef} />
     </ToastContext.Provider>
   );
 };

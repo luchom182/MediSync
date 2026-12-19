@@ -2,16 +2,10 @@ import React, { useState, useRef } from 'react';
 import { CheckSquare, Square, Plus, Trash2, Paperclip, FileText, Image, ExternalLink, X, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { formatFileSize } from '../utils/formatters';
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-
-const formatFileSize = (bytes) => {
-  if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
 
 export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
   const { showToast, confirm } = useToast();
@@ -26,8 +20,10 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
   const handleToggle = async (docId, e) => {
     e.stopPropagation();
     try {
-      await api.patch(`/documentos/${docId}/toggle`);
-      onUpdate();
+      const res = await api.patch(`/documentos/${docId}/toggle`);
+      if (res.success && res.documento) {
+        onUpdate({ type: 'updated', documento: res.documento });
+      }
     } catch (err) {
       showToast(err.message || 'Error al actualizar documento.', 'error');
     }
@@ -39,13 +35,15 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
 
     setLoading(true);
     try {
-      await api.post(`/citas/${citaId}/documentos`, {
+      const res = await api.post(`/citas/${citaId}/documentos`, {
         nombre: newDocName.trim(),
         categoria: newDocCategory
       });
       setNewDocName('');
       showToast('Requisito agregado al checklist.', 'success');
-      onUpdate();
+      if (res.success && res.documento) {
+        onUpdate({ type: 'added', documento: res.documento });
+      }
     } catch (err) {
       showToast(err.message || 'Error al añadir documento.', 'error');
     } finally {
@@ -65,7 +63,7 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
     try {
       await api.delete(`/documentos/${doc.id}`);
       showToast('Requisito eliminado.', 'info');
-      onUpdate();
+      onUpdate({ type: 'deleted', docId: doc.id, hadFile: Boolean(doc.file_name) });
     } catch (err) {
       showToast(err.message || 'Error al eliminar documento.', 'error');
     }
@@ -99,9 +97,11 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      await api.upload(`/documentos/${docId}/file`, formData);
+      const res = await api.upload(`/documentos/${docId}/file`, formData);
       showToast('Archivo adjuntado y marcado como listo.', 'success');
-      onUpdate();
+      if (res.success && res.documento) {
+        onUpdate({ type: 'file_uploaded', documento: res.documento });
+      }
     } catch (err) {
       showToast(err.message || 'Error al subir el archivo.', 'error');
     } finally {
@@ -132,9 +132,11 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
     if (!ok) return;
 
     try {
-      await api.delete(`/documentos/${doc.id}/file`);
+      const res = await api.delete(`/documentos/${doc.id}/file`);
       showToast('Archivo adjunto eliminado.', 'info');
-      onUpdate();
+      if (res.success && res.documento) {
+        onUpdate({ type: 'file_removed', documento: res.documento });
+      }
     } catch (err) {
       showToast(err.message || 'Error al quitar el archivo.', 'error');
     }

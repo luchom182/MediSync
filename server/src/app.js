@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const zlib = require('zlib');
 
 dotenv.config();
 
@@ -10,7 +11,7 @@ const documentosRoutes = require('./routes/documentosRoutes');
 const usersRoutes = require('./routes/usersRoutes');
 const familiaresRoutes = require('./routes/familiaresRoutes');
 const errorHandler = require('./middlewares/errorMiddleware');
-const { securityHeaders, createRateLimiter } = require('./middlewares/securityMiddleware');
+const { securityHeaders } = require('./middlewares/securityMiddleware');
 const { dbMode } = require('./config/database');
 const { storageMode } = require('./services/storageService');
 
@@ -27,6 +28,47 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000,http:/
   .map((o) => o.trim())
   .filter(Boolean);
 
+// Compresión gzip ligera con zlib nativo para respuestas JSON > 1 KB
+const jsonGzipCompression = (req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(acceptEncoding)) {
+    return next();
+  }
+
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.headersSent || body === undefined) {
+      return originalJson(body);
+    }
+
+    let serialized;
+    try {
+      serialized = JSON.stringify(body);
+    } catch {
+      return originalJson(body);
+    }
+
+    if (!serialized || Buffer.byteLength(serialized, 'utf8') <= 1024) {
+      return originalJson(body);
+    }
+
+    zlib.gzip(serialized, (err, compressed) => {
+      if (err || res.headersSent) {
+        if (!res.headersSent) originalJson(body);
+        return;
+      }
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      res.end(compressed);
+    });
+    return res;
+  };
+
+  next();
+};
+
 app.use(securityHeaders);
 app.use(cors({
   origin: (origin, callback) => {
@@ -34,14 +76,20 @@ app.use(cors({
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    return callback(new Error('Origen no permitido por política CORS.'));
+    const corsErr = new Error('Origen no permitido por política CORS.');
+    corsErr.statusCode = 403;
+    return callback(corsErr);
   },
   credentials: true
 }));
 app.use(express.json({ limit: '1mb' }));
+app.use(jsonGzipCompression);
 
 // Ruta raíz para evitar 404 al acceder a http://localhost:5000
 app.get('/', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.json({ success: true, status: 'OK' });
+  }
   res.json({
     success: true,
     message: '🏥 Servidor Backend MediSync activo.',
@@ -58,8 +106,14 @@ app.get('/', (req, res) => {
   });
 });
 
-// Health Check
+// Health Check (minimizado en producción para no exponer detalles internos)
 app.get('/api/health', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.json({
+      status: 'OK',
+      timestamp: new Date().toISOString()
+    });
+  }
   res.json({
     status: 'OK',
     timestamp: new Date().toISOString(),

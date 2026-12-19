@@ -1,15 +1,48 @@
+const fs = require('fs');
 const { query, get, run } = require('../config/database');
 const {
   uploadMedicalFile,
   getMedicalFileAccess,
   deleteMedicalFile
 } = require('../services/storageService');
+const { POSITIVE_INT_REGEX, checkMaxLength } = require('../middlewares/validateMiddleware');
+
+const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
+const MAX_PAGE_LIMIT = 200;
 
 // Bóveda de Documentos: lista todos los archivos adjuntos del usuario (filtrables por familiar)
 const getAllDocumentos = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { familiar_id, categoria } = req.query;
+    const { familiar_id, categoria, limit, offset } = req.query;
+
+    let parsedLimit = null;
+    let parsedOffset = null;
+
+    if (limit !== undefined && limit !== '') {
+      const rawLimit = String(limit);
+      if (!POSITIVE_INT_REGEX.test(rawLimit) || Number(rawLimit) > MAX_PAGE_LIMIT) {
+        return res.status(400).json({
+          success: false,
+          error: `Parámetro 'limit' inválido. Debe ser un entero entre 1 y ${MAX_PAGE_LIMIT}.`
+        });
+      }
+      parsedLimit = Number(rawLimit);
+    }
+
+    if (offset !== undefined && offset !== '') {
+      const rawOffset = String(offset);
+      if (!NON_NEGATIVE_INT_REGEX.test(rawOffset)) {
+        return res.status(400).json({
+          success: false,
+          error: "Parámetro 'offset' inválido. Debe ser un entero mayor o igual a 0."
+        });
+      }
+      parsedOffset = Number(rawOffset);
+      if (parsedLimit === null) {
+        parsedLimit = 100;
+      }
+    }
 
     let sql = `
       SELECT
@@ -43,8 +76,14 @@ const getAllDocumentos = async (req, res, next) => {
       if (familiar_id === 'titular') {
         sql += ' AND c.familiar_id IS NULL';
       } else {
+        if (!POSITIVE_INT_REGEX.test(String(familiar_id))) {
+          return res.status(400).json({
+            success: false,
+            error: "Identificador 'familiar_id' inválido."
+          });
+        }
         sql += ' AND c.familiar_id = ?';
-        params.push(familiar_id);
+        params.push(Number(familiar_id));
       }
     }
 
@@ -54,6 +93,15 @@ const getAllDocumentos = async (req, res, next) => {
     }
 
     sql += ' ORDER BY d.created_at DESC, d.id DESC';
+
+    if (parsedLimit !== null) {
+      sql += ' LIMIT ?';
+      params.push(parsedLimit);
+      if (parsedOffset !== null) {
+        sql += ' OFFSET ?';
+        params.push(parsedOffset);
+      }
+    }
 
     const documentos = await query(sql, params);
 
@@ -118,6 +166,12 @@ const addDocumento = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'El nombre del documento es obligatorio.' });
     }
 
+    const lengthErr = checkMaxLength([
+      ['nombre', nombre, 200],
+      ['categoria', categoria, 80]
+    ]);
+    if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
+
     const cita = await get('SELECT id FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
     if (!cita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
@@ -162,6 +216,7 @@ const uploadDocumentoFile = async (req, res, next) => {
       userId,
       citaId: doc.cita_id,
       docId: doc.id,
+      filePath: req.file.path,
       buffer: req.file.buffer,
       originalName: req.file.originalname,
       mimeType: req.file.mimetype
@@ -188,6 +243,10 @@ const uploadDocumentoFile = async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  } finally {
+    if (req.file && req.file.path) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+    }
   }
 };
 
@@ -206,6 +265,8 @@ const getDocumentoFileUrl = async (req, res, next) => {
     if (!access) {
       return res.status(404).json({ success: false, error: 'Archivo no encontrado en almacenamiento.' });
     }
+
+    res.setHeader('Cache-Control', 'no-store');
 
     if (access.mode === 'signed_url') {
       return res.json({
@@ -245,12 +306,15 @@ const downloadDocumentoFile = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Archivo no encontrado en disco.' });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
+
     if (access.mode === 'signed_url') {
       return res.redirect(access.url);
     }
 
     res.setHeader('Content-Type', doc.file_mime || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.file_name || 'archivo')}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(doc.file_name || 'archivo')}"`);
+    res.setHeader('Content-Security-Policy', 'sandbox');
     return res.sendFile(access.absolutePath);
   } catch (err) {
     next(err);

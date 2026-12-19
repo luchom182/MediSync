@@ -1,4 +1,3 @@
-const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const { Pool } = require('pg');
 
@@ -43,9 +42,24 @@ if (usePostgres) {
     DATABASE_URL.includes('localhost') ||
     DATABASE_URL.includes('127.0.0.1');
 
+  const pgSslCa = (process.env.PG_SSL_CA || '').trim();
+  let sslConfig = false;
+  if (!isLocalPg) {
+    if (pgSslCa) {
+      sslConfig = {
+        rejectUnauthorized: true,
+        ca: pgSslCa.replace(/\\n/g, '\n')
+      };
+    } else if (process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true') {
+      sslConfig = { rejectUnauthorized: true };
+    } else {
+      sslConfig = { rejectUnauthorized: false };
+    }
+  }
+
   pool = new Pool({
     connectionString: DATABASE_URL,
-    ssl: isLocalPg ? false : { rejectUnauthorized: false },
+    ssl: sslConfig,
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000
@@ -55,6 +69,7 @@ if (usePostgres) {
     console.error('[POSTGRES POOL ERROR]:', err.message);
   });
 } else {
+  const sqlite3 = require('sqlite3');
   const dbPath = path.resolve(__dirname, '../../database.sqlite');
   db = new sqlite3.Database(dbPath);
 
@@ -210,6 +225,15 @@ if (usePostgres) {
     db.run('ALTER TABLE documentos ADD COLUMN file_name TEXT;', () => {});
     db.run('ALTER TABLE documentos ADD COLUMN file_mime TEXT;', () => {});
     db.run('ALTER TABLE documentos ADD COLUMN file_size INTEGER;', () => {});
+
+    // Índices equivalentes a PostgreSQL para SQLite local/test
+    db.run('CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uidx ON users (LOWER(email));', () => {});
+    db.run('CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_uidx ON users (google_id) WHERE google_id IS NOT NULL;', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS familiares_user_id_idx ON familiares (user_id);', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS citas_user_id_fecha_idx ON citas (user_id, fecha, hora);', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS citas_familiar_id_idx ON citas (familiar_id);', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS documentos_cita_id_idx ON documentos (cita_id);', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS documentos_vault_cita_created_idx ON documentos (cita_id, created_at DESC) WHERE file_path IS NOT NULL;', () => {});
   });
 }
 

@@ -3,29 +3,12 @@ import { X, Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { getLocalTodayYmd } from '../utils/dateUtils';
-
-const TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
-const ESPECIALIDADES = [
-  'Medicina General',
-  'Neurocirugía',
-  'Otorrinolaringología',
-  'Neumología',
-  'Cardiología',
-  'Ginecología',
-  'Alergología',
-  'Medicina del Dolor',
-  'Odontología',
-  'Dermatología',
-  'Oftalmología',
-  'Pediatría',
-  'Imágenes Diagnósticas',
-  'Laboratorio',
-  'Otra'
-];
+import { TIPOS, ESPECIALIDADES } from '../utils/constants';
 
 export const CreateAppointmentModal = ({
   isOpen,
   initialDate = '',
+  familiares = [],
   onClose,
   onSuccess,
   onOpenFamilyManager
@@ -46,7 +29,6 @@ export const CreateAppointmentModal = ({
     notas: ''
   });
 
-  const [familiares, setFamiliares] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -56,11 +38,6 @@ export const CreateAppointmentModal = ({
       if (initialDate) {
         setFormData((prev) => ({ ...prev, fecha: initialDate, estado: 'Pendiente' }));
       }
-      api.get('/familiares').then((res) => {
-        if (res.success && res.familiares) {
-          setFamiliares(res.familiares);
-        }
-      }).catch(() => {});
     }
   }, [isOpen, initialDate]);
 
@@ -91,7 +68,7 @@ export const CreateAppointmentModal = ({
           isPorAgendar ? 'Orden guardada en "Por agendar".' : 'Cita agendada con lista de requisitos.',
           'success'
         );
-        onSuccess();
+        onSuccess(res.cita);
         onClose();
         setFormData({
           familiar_id: '',

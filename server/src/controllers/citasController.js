@@ -1,18 +1,57 @@
 const { query, get, run } = require('../config/database');
 const { generateGoogleCalendarUrl } = require('../services/calendarService');
-const { deleteMedicalFile } = require('../services/storageService');
-const { checkMaxLength } = require('../middlewares/validateMiddleware');
+const { deleteMedicalFiles } = require('../services/storageService');
+const { POSITIVE_INT_REGEX, checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
+const NON_NEGATIVE_INT_REGEX = /^\d{1,10}$/;
+const MAX_PAGE_LIMIT = 200;
+const MAX_DOCS_PER_CITA = 30;
 const VALID_ESTADOS = ['Por agendar', 'Pendiente', 'Completada', 'Cancelada'];
 const VALID_TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
+
+// Solo generar URL de Google Calendar para citas Pendientes con fecha y hora definidas
+const getCalendarUrlForCita = (cita) => {
+  if (!cita || cita.estado !== 'Pendiente' || !cita.fecha || !cita.hora) {
+    return null;
+  }
+  return generateGoogleCalendarUrl(cita);
+};
 
 // Obtener todas las citas del usuario con información del familiar asociado y resumen de documentos
 const getCitas = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { estado, tipo, especialidad, familiar_id } = req.query;
+    const { estado, tipo, especialidad, familiar_id, limit, offset } = req.query;
+
+    let parsedLimit = null;
+    let parsedOffset = null;
+
+    if (limit !== undefined && limit !== '') {
+      const rawLimit = String(limit);
+      if (!POSITIVE_INT_REGEX.test(rawLimit) || Number(rawLimit) > MAX_PAGE_LIMIT) {
+        return res.status(400).json({
+          success: false,
+          error: `Parámetro 'limit' inválido. Debe ser un entero entre 1 y ${MAX_PAGE_LIMIT}.`
+        });
+      }
+      parsedLimit = Number(rawLimit);
+    }
+
+    if (offset !== undefined && offset !== '') {
+      const rawOffset = String(offset);
+      if (!NON_NEGATIVE_INT_REGEX.test(rawOffset)) {
+        return res.status(400).json({
+          success: false,
+          error: "Parámetro 'offset' inválido. Debe ser un entero mayor o igual a 0."
+        });
+      }
+      parsedOffset = Number(rawOffset);
+      if (parsedLimit === null) {
+        parsedLimit = 100;
+      }
+    }
 
     let sql = `
       SELECT 
@@ -50,8 +89,14 @@ const getCitas = async (req, res, next) => {
       if (familiar_id === 'titular') {
         sql += ' AND c.familiar_id IS NULL';
       } else {
+        if (!POSITIVE_INT_REGEX.test(String(familiar_id))) {
+          return res.status(400).json({
+            success: false,
+            error: "Identificador 'familiar_id' inválido."
+          });
+        }
         sql += ' AND c.familiar_id = ?';
-        params.push(familiar_id);
+        params.push(Number(familiar_id));
       }
     }
 
@@ -63,6 +108,15 @@ const getCitas = async (req, res, next) => {
         c.hora ASC
     `;
 
+    if (parsedLimit !== null) {
+      sql += ' LIMIT ?';
+      params.push(parsedLimit);
+      if (parsedOffset !== null) {
+        sql += ' OFFSET ?';
+        params.push(parsedOffset);
+      }
+    }
+
     const rawCitas = await query(sql, params);
 
     const citas = rawCitas.map(c => ({
@@ -71,7 +125,7 @@ const getCitas = async (req, res, next) => {
       total_documentos: Number(c.total_documentos) || 0,
       documentos_completados: Number(c.documentos_completados) || 0,
       archivos_adjuntos: Number(c.archivos_adjuntos) || 0,
-      google_calendar_url: generateGoogleCalendarUrl(c)
+      google_calendar_url: getCalendarUrlForCita(c)
     }));
 
     res.json({
@@ -101,19 +155,21 @@ const getCitaById = async (req, res, next) => {
       WHERE c.id = ? AND c.user_id = ?
     `;
 
-    const cita = await get(sql, [citaId, userId]);
+    const [cita, documentos] = await Promise.all([
+      get(sql, [citaId, userId]),
+      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
+    ]);
+
     if (!cita) {
       return res.status(404).json({ success: false, error: 'Cita no encontrada.' });
     }
-
-    const documentos = await query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId]);
 
     res.json({
       success: true,
       cita: {
         ...cita,
         tipo: cita.tipo || 'Consulta',
-        google_calendar_url: generateGoogleCalendarUrl(cita),
+        google_calendar_url: getCalendarUrlForCita(cita),
         documentos
       }
     });
@@ -198,10 +254,59 @@ const createCita = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Formato de hora inválido (HH:mm).' });
     }
 
+    // Validar arreglo opcional de documentos antes de insertar la cita
+    let customDocs = null;
+    if (documentos !== undefined) {
+      if (!Array.isArray(documentos)) {
+        return res.status(400).json({
+          success: false,
+          error: 'El campo documentos debe ser un arreglo.'
+        });
+      }
+      if (documentos.length > MAX_DOCS_PER_CITA) {
+        return res.status(400).json({
+          success: false,
+          error: `No se pueden incluir más de ${MAX_DOCS_PER_CITA} documentos por cita.`
+        });
+      }
+      if (documentos.length > 0) {
+        customDocs = [];
+        for (const doc of documentos) {
+          const docNombre = typeof doc === 'string'
+            ? doc.trim()
+            : (typeof doc?.nombre === 'string' ? doc.nombre.trim() : '');
+          const docCategoria = typeof doc === 'object' && doc && typeof doc.categoria === 'string' && doc.categoria.trim()
+            ? doc.categoria.trim()
+            : 'Requisito';
+
+          if (!docNombre) {
+            return res.status(400).json({
+              success: false,
+              error: 'Cada documento del checklist debe tener un nombre válido.'
+            });
+          }
+
+          const docLengthErr = checkMaxLength([
+            ['documento.nombre', docNombre, 200],
+            ['documento.categoria', docCategoria, 80]
+          ]);
+          if (docLengthErr) return res.status(400).json({ success: false, error: docLengthErr });
+
+          customDocs.push({ nombre: docNombre, categoria: docCategoria });
+        }
+      }
+    }
+
     // Verificar pertenencia del familiar si fue especificado
     let validFamiliar = null;
     if (familiar_id !== undefined && familiar_id !== null && familiar_id !== '') {
-      const fam = await get('SELECT id, nombre, parentesco FROM familiares WHERE id = ? AND user_id = ?', [familiar_id, userId]);
+      if (!POSITIVE_INT_REGEX.test(String(familiar_id))) {
+        return res.status(400).json({
+          success: false,
+          error: "Identificador 'familiar_id' inválido."
+        });
+      }
+      const fam = await get('SELECT id, nombre, parentesco FROM familiares WHERE id = ? AND user_id = ?', [Number(familiar_id), userId]);
       if (!fam) {
         return res.status(404).json({
           success: false,
@@ -246,21 +351,27 @@ const createCita = async (req, res, next) => {
           { nombre: 'Historia Clínica / Resumen', categoria: 'Historia Clínica' }
         ];
 
-    const docsToInsert = Array.isArray(documentos) && documentos.length > 0 ? documentos : defaultDocs;
+    const docsToInsert = customDocs && customDocs.length > 0 ? customDocs : defaultDocs;
 
+    // INSERT multi-fila en una sola consulta SQL
+    const valuePlaceholders = docsToInsert.map(() => '(?, ?, ?, 0)').join(', ');
+    const docInsertParams = [];
     for (const doc of docsToInsert) {
-      await run(
-        'INSERT INTO documentos (cita_id, nombre, categoria, completado) VALUES (?, ?, ?, 0)',
-        [citaId, typeof doc === 'string' ? doc : doc.nombre, doc.categoria || 'Requisito']
-      );
+      docInsertParams.push(citaId, doc.nombre, doc.categoria);
     }
-
-    const createdCita = await get(
-      `SELECT c.*, f.nombre AS familiar_nombre, f.parentesco AS familiar_parentesco, f.color_tag AS familiar_color
-       FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
-      [citaId]
+    await run(
+      `INSERT INTO documentos (cita_id, nombre, categoria, completado) VALUES ${valuePlaceholders}`,
+      docInsertParams
     );
-    const createdDocs = await query('SELECT * FROM documentos WHERE cita_id = ?', [citaId]);
+
+    const [createdCita, createdDocs] = await Promise.all([
+      get(
+        `SELECT c.*, f.nombre AS familiar_nombre, f.parentesco AS familiar_parentesco, f.color_tag AS familiar_color
+         FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
+        [citaId]
+      ),
+      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
+    ]);
 
     res.status(201).json({
       success: true,
@@ -268,7 +379,7 @@ const createCita = async (req, res, next) => {
       cita: {
         ...createdCita,
         tipo: createdCita.tipo || 'Consulta',
-        google_calendar_url: generateGoogleCalendarUrl(createdCita),
+        google_calendar_url: getCalendarUrlForCita(createdCita),
         documentos: createdDocs
       }
     });
@@ -305,7 +416,13 @@ const updateCita = async (req, res, next) => {
       if (familiar_id === null || familiar_id === '') {
         nextFamiliarId = null;
       } else {
-        const fam = await get('SELECT id FROM familiares WHERE id = ? AND user_id = ?', [familiar_id, userId]);
+        if (!POSITIVE_INT_REGEX.test(String(familiar_id))) {
+          return res.status(400).json({
+            success: false,
+            error: "Identificador 'familiar_id' inválido."
+          });
+        }
+        const fam = await get('SELECT id FROM familiares WHERE id = ? AND user_id = ?', [Number(familiar_id), userId]);
         if (!fam) {
           return res.status(404).json({
             success: false,
@@ -370,12 +487,14 @@ const updateCita = async (req, res, next) => {
       [nextFamiliarId, nextTipo, nextTitulo, nextEspecialidad, nextDoctor, nextFecha, nextHora, nextLugar, newEstado, nextNotas, citaId, userId]
     );
 
-    const updatedCita = await get(
-      `SELECT c.*, f.nombre AS familiar_nombre, f.parentesco AS familiar_parentesco, f.color_tag AS familiar_color
-       FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
-      [citaId]
-    );
-    const documentos = await query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId]);
+    const [updatedCita, documentos] = await Promise.all([
+      get(
+        `SELECT c.*, f.nombre AS familiar_nombre, f.parentesco AS familiar_parentesco, f.color_tag AS familiar_color
+         FROM citas c LEFT JOIN familiares f ON c.familiar_id = f.id WHERE c.id = ?`,
+        [citaId]
+      ),
+      query('SELECT * FROM documentos WHERE cita_id = ? ORDER BY id ASC', [citaId])
+    ]);
 
     res.json({
       success: true,
@@ -383,7 +502,7 @@ const updateCita = async (req, res, next) => {
       cita: {
         ...updatedCita,
         tipo: updatedCita.tipo || 'Consulta',
-        google_calendar_url: generateGoogleCalendarUrl(updatedCita),
+        google_calendar_url: getCalendarUrlForCita(updatedCita),
         documentos
       }
     });
@@ -404,9 +523,7 @@ const deleteCita = async (req, res, next) => {
     }
 
     const docsWithFiles = await query('SELECT file_path FROM documentos WHERE cita_id = ? AND file_path IS NOT NULL', [citaId]);
-    for (const d of docsWithFiles) {
-      await deleteMedicalFile(d.file_path);
-    }
+    await deleteMedicalFiles(docsWithFiles.map((d) => d.file_path));
 
     await run('DELETE FROM citas WHERE id = ? AND user_id = ?', [citaId, userId]);
 

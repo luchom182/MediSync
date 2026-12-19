@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
-import { AuthPage } from './pages/AuthPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { BrandLogo } from './components/BrandLogo';
+
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -47,23 +48,29 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+const FullscreenLoader = () => (
+  <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+      <BrandLogo size={44} showWordmark={false} />
+      <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
+        Preparando tu agenda clínica...
+      </p>
+    </div>
+  </div>
+);
+
 const AppContent = () => {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
-          <BrandLogo size={44} showWordmark={false} />
-          <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-            Preparando tu agenda clínica...
-          </p>
-        </div>
-      </div>
-    );
+    return <FullscreenLoader />;
   }
 
-  return user ? <DashboardPage /> : <AuthPage />;
+  return (
+    <Suspense fallback={<FullscreenLoader />}>
+      {user ? <DashboardPage /> : <AuthPage />}
+    </Suspense>
+  );
 };
 
 export default function App() {

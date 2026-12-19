@@ -11,7 +11,7 @@ const getStatusClass = (estado) => {
   }
 };
 
-export const AppointmentCard = ({ cita, onClick }) => {
+export const AppointmentCard = React.memo(({ cita, onClick }) => {
   const totalDocs = Number(cita.total_documentos) || 0;
   const completedDocs = Number(cita.documentos_completados) || 0;
   const attachedFiles = Number(cita.archivos_adjuntos) || 0;
@@ -182,4 +182,6 @@ export const AppointmentCard = ({ cita, onClick }) => {
       </div>
     </article>
   );
-};
+});
+
+AppointmentCard.displayName = 'AppointmentCard';

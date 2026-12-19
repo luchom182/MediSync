@@ -1,100 +1,175 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext();
 
+const RETRY_DELAYS_MS = [1500, 3000];
+
+const waitWithSignal = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true }
+    );
+  });
+
 export const AuthProvider = ({ children }) => {
   const { showToast } = useToast();
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
+  const [token, setToken] = useState(() => localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
+  const skipNextCheckRef = useRef(false);
 
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
   }, []);
 
-  // Despertar el backend en Render de forma silenciosa al abrir la app
+  const logout = useCallback(() => {
+    // Revocar token_version en el servidor (best-effort sin bloquear) antes de limpiar localStorage
+    if (localStorage.getItem('token')) {
+      api.post('/auth/logout', {}).catch(() => {});
+    }
+    clearSession();
+  }, [clearSession]);
+
+  // Despertar el backend en Render solo cuando NO hay token (si hay token, /auth/me ya lo despierta)
   useEffect(() => {
-    api.warmup();
+    if (!localStorage.getItem('token')) {
+      api.warmup();
+    }
   }, []);
 
-  // Cierre automático limpio si el JWT vence durante una sesión activa
+  // Cierre automático limpio si el JWT vence o es revocado (401) durante una sesión activa
   useEffect(() => {
     const onUnauthorized = () => {
       if (localStorage.getItem('token')) {
-        logout();
+        clearSession();
         showToast('Tu sesión venció. Inicia sesión nuevamente.', 'info');
       }
     };
     window.addEventListener('medisync:unauthorized', onUnauthorized);
     return () => window.removeEventListener('medisync:unauthorized', onUnauthorized);
-  }, [logout, showToast]);
+  }, [clearSession, showToast]);
 
   useEffect(() => {
+    if (skipNextCheckRef.current) {
+      skipNextCheckRef.current = false;
+      setLoading(false);
+      return;
+    }
+
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+
     const checkAuth = async () => {
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const res = await api.get('/auth/me');
-        if (res.success && res.user) {
-          setUser(res.user);
-        } else {
-          logout();
+      setLoading(true);
+      for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+        try {
+          const res = await api.get('/auth/me', { signal: controller.signal });
+          if (cancelled) return;
+          if (res.success && res.user) {
+            setUser(res.user);
+          }
+          setLoading(false);
+          return;
+        } catch (err) {
+          if (cancelled || err?.name === 'AbortError') return;
+
+          // Solo cerrar sesión en 401 (medisync:unauthorized ya lo maneja); nunca en red/5xx (cold start)
+          if (err?.status === 401) {
+            setLoading(false);
+            return;
+          }
+
+          if (attempt < RETRY_DELAYS_MS.length) {
+            try {
+              await waitWithSignal(RETRY_DELAYS_MS[attempt], controller.signal);
+            } catch {
+              return;
+            }
+          } else {
+            showToast('No pudimos conectar con el servidor. Intenta recargar en unos segundos.', 'error');
+            setLoading(false);
+            return;
+          }
         }
-      } catch {
-        logout();
-      } finally {
-        setLoading(false);
       }
     };
-    checkAuth();
-  }, [token, logout]);
 
-  const login = async (email, password) => {
+    checkAuth();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [token, showToast]);
+
+  const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     if (res.token && res.user) {
+      skipNextCheckRef.current = true;
       localStorage.setItem('token', res.token);
       setToken(res.token);
       setUser(res.user);
     }
     return res;
-  };
+  }, []);
 
-  const register = async (nombre, email, password) => {
+  const register = useCallback(async (nombre, email, password) => {
     const res = await api.post('/auth/register', { nombre, email, password });
     if (res.token && res.user) {
+      skipNextCheckRef.current = true;
       localStorage.setItem('token', res.token);
       setToken(res.token);
       setUser(res.user);
     }
     return res;
-  };
+  }, []);
 
-  const loginWithGoogle = async (googleToken, googleUser) => {
+  const loginWithGoogle = useCallback(async (googleToken, googleUser) => {
     const res = await api.post('/auth/google', { googleToken, googleUser });
     if (res.token && res.user) {
+      skipNextCheckRef.current = true;
       localStorage.setItem('token', res.token);
       setToken(res.token);
       setUser(res.user);
     }
     return res;
-  };
+  }, []);
 
-  const updateUser = (updatedUser, newToken = null) => {
+  const updateUser = useCallback((updatedUser, newToken = null) => {
     if (newToken) {
+      skipNextCheckRef.current = true;
       localStorage.setItem('token', newToken);
       setToken(newToken);
     }
     setUser((prev) => ({ ...prev, ...updatedUser }));
-  };
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, token, loading, login, register, loginWithGoogle, updateUser, logout }),
+    [user, token, loading, login, register, loginWithGoogle, updateUser, logout]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, updateUser, logout }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

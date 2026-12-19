@@ -2,13 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Image, ExternalLink, Search, FolderLock, ArrowUpRight } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
-
-const formatFileSize = (bytes) => {
-  if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
+import { formatFileSize } from '../utils/formatters';
 
 export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) => {
   const { showToast } = useToast();
@@ -18,38 +12,53 @@ export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) =
   const [search, setSearch] = useState('');
   const [openingId, setOpeningId] = useState(null);
 
-  const fetchVault = async () => {
-    setLoading(true);
-    try {
-      const endpoint = patientFilter === 'todos'
-        ? '/documentos'
-        : `/documentos?familiar_id=${encodeURIComponent(patientFilter)}`;
-      const res = await api.get(endpoint);
-      if (res.success && res.documentos) {
-        setDocs(res.documentos);
-      }
-    } catch (err) {
-      showToast(err.message || 'No se pudo cargar la bóveda de documentos.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const fetchVault = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get('/documentos', { signal: controller.signal });
+        if (!cancelled && res.success && res.documentos) {
+          setDocs(res.documentos);
+        }
+      } catch (err) {
+        if (!cancelled && err?.name !== 'AbortError') {
+          showToast(err.message || 'No se pudo cargar la bóveda de documentos.', 'error');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     fetchVault();
-  }, [patientFilter, refreshKey]);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [refreshKey, showToast]);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return docs;
-    return docs.filter((d) =>
-      (d.nombre || '').toLowerCase().includes(q) ||
-      (d.file_name || '').toLowerCase().includes(q) ||
-      (d.cita_titulo || '').toLowerCase().includes(q) ||
-      (d.categoria || '').toLowerCase().includes(q) ||
-      (d.familiar_nombre || '').toLowerCase().includes(q)
-    );
-  }, [docs, search]);
+    return docs.filter((d) => {
+      if (patientFilter === 'titular' && d.familiar_id) return false;
+      if (patientFilter !== 'todos' && patientFilter !== 'titular' && String(d.familiar_id) !== String(patientFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (d.nombre || '').toLowerCase().includes(q) ||
+        (d.file_name || '').toLowerCase().includes(q) ||
+        (d.cita_titulo || '').toLowerCase().includes(q) ||
+        (d.categoria || '').toLowerCase().includes(q) ||
+        (d.familiar_nombre || '').toLowerCase().includes(q)
+      );
+    });
+  }, [docs, patientFilter, search]);
 
   const handleOpen = async (docId) => {
     setOpeningId(docId);

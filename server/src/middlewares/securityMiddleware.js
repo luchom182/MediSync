@@ -4,11 +4,25 @@ const securityHeaders = (req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 };
 
-// Limitador ligero en memoria para endpoints sensibles de autenticación
-const createRateLimiter = ({ windowMs = 15 * 60 * 1000, max = 30, message } = {}) => {
+// Evitar almacenamiento en caché de datos clínicos y enlaces firmados
+const noStoreHeader = (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+};
+
+// Limitador ligero en memoria para endpoints sensibles con tope máximo de entradas
+const createRateLimiter = ({
+  windowMs = 15 * 60 * 1000,
+  max = 30,
+  maxEntries = 5000,
+  message
+} = {}) => {
   const hits = new Map();
 
   // Limpieza periódica de entradas expiradas para no acumular memoria
@@ -31,6 +45,15 @@ const createRateLimiter = ({ windowMs = 15 * 60 * 1000, max = 30, message } = {}
     const current = hits.get(key);
 
     if (!current || current.resetAt <= now) {
+      if (hits.size >= maxEntries) {
+        for (const [k, entry] of hits.entries()) {
+          if (entry.resetAt <= now) hits.delete(k);
+        }
+        if (hits.size >= maxEntries) {
+          const oldestKey = hits.keys().next().value;
+          if (oldestKey !== undefined) hits.delete(oldestKey);
+        }
+      }
       hits.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
@@ -51,5 +74,6 @@ const createRateLimiter = ({ windowMs = 15 * 60 * 1000, max = 30, message } = {}
 
 module.exports = {
   securityHeaders,
+  noStoreHeader,
   createRateLimiter
 };

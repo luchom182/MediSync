@@ -1,4 +1,6 @@
 const express = require('express');
+const os = require('os');
+const crypto = require('crypto');
 const multer = require('multer');
 const router = express.Router();
 const {
@@ -12,10 +14,22 @@ const {
 } = require('../controllers/documentosController');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { validateNumericId } = require('../middlewares/validateMiddleware');
+const { createRateLimiter, noStoreHeader } = require('../middlewares/securityMiddleware');
 const { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } = require('../services/storageService');
 
+const uploadLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Demasiadas subidas de archivos. Espera unos minutos e intenta nuevamente.'
+});
+
 const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: os.tmpdir(),
+    filename: (req, file, cb) => {
+      cb(null, `medisync_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`);
+    }
+  }),
   limits: {
     fileSize: MAX_FILE_SIZE_BYTES
   },
@@ -32,11 +46,11 @@ const upload = multer({
 
 router.use(verifyToken);
 
-router.get('/', getAllDocumentos);
+router.get('/', noStoreHeader, getAllDocumentos);
 router.patch('/:id/toggle', validateNumericId('id'), toggleDocumento);
-router.post('/:id/file', validateNumericId('id'), upload.single('file'), uploadDocumentoFile);
-router.get('/:id/file', validateNumericId('id'), getDocumentoFileUrl);
-router.get('/:id/file/download', validateNumericId('id'), downloadDocumentoFile);
+router.post('/:id/file', uploadLimiter, validateNumericId('id'), upload.single('file'), uploadDocumentoFile);
+router.get('/:id/file', noStoreHeader, validateNumericId('id'), getDocumentoFileUrl);
+router.get('/:id/file/download', noStoreHeader, validateNumericId('id'), downloadDocumentoFile);
 router.delete('/:id/file', validateNumericId('id'), deleteDocumentoFile);
 router.delete('/:id', validateNumericId('id'), deleteDocumento);
 

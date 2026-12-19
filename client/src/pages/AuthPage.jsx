@@ -70,6 +70,19 @@ export const AuthPage = () => {
     let cancelled = false;
     let attempts = 0;
     const maxAttempts = 40;
+    const GSI_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+
+    // Cargar dinámicamente Google Identity Services SDK solo en AuthPage cuando hay Client ID válido
+    if (!window.google?.accounts?.id) {
+      let script = document.querySelector(`script[src="${GSI_SCRIPT_SRC}"]`);
+      if (!script) {
+        script = document.createElement('script');
+        script.src = GSI_SCRIPT_SRC;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+    }
 
     const initGoogle = () => {
       if (cancelled) return true;

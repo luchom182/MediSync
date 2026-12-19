@@ -1,10 +1,6 @@
 import React from 'react';
 import { UserPlus, ArrowRight, ShieldCheck, CalendarCheck2, Clock } from 'lucide-react';
-
-const getInitials = (name) => {
-  if (!name) return 'F';
-  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
-};
+import { getInitials } from '../utils/formatters';
 
 export const FamilyView = ({
   user,
@@ -119,7 +115,7 @@ export const FamilyView = ({
                   justifyContent: 'center',
                   flexShrink: 0
                 }}>
-                  {getInitials(fam.nombre)}
+                  {getInitials(fam.nombre, 'F')}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{fam.nombre}</h3>

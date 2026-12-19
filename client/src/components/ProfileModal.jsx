@@ -3,16 +3,13 @@ import { X, User, Mail, Lock, Save, ShieldCheck } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-
-const getInitials = (name) => {
-  if (!name) return 'U';
-  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
-};
+import { getInitials } from '../utils/formatters';
 
 export const ProfileModal = ({ isOpen, onClose }) => {
   const { user, updateUser } = useAuth();
   const { showToast } = useToast();
   const [nombre, setNombre] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -20,6 +17,7 @@ export const ProfileModal = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (isOpen && user) {
       setNombre(user.nombre || '');
+      setCurrentPassword('');
       setPassword('');
       setError(null);
     }
@@ -36,20 +34,30 @@ export const ProfileModal = ({ isOpen, onClose }) => {
       return;
     }
 
-    if (password && password.length < 8) {
-      setError('La nueva contraseña debe tener al menos 8 caracteres.');
-      return;
+    if (password) {
+      if (!currentPassword) {
+        setError('Debes ingresar tu contraseña actual para establecer una nueva contraseña.');
+        return;
+      }
+      if (password.length < 8) {
+        setError('La nueva contraseña debe tener al menos 8 caracteres.');
+        return;
+      }
     }
 
     setSaving(true);
     try {
       const payload = { nombre: nombre.trim() };
-      if (password) payload.password = password;
+      if (password) {
+        payload.currentPassword = currentPassword;
+        payload.password = password;
+      }
 
       const res = await api.put('/users/profile', payload);
       if (res.success && res.user) {
         updateUser(res.user, res.token || null);
         showToast(res.message || 'Perfil actualizado correctamente.', 'success');
+        setCurrentPassword('');
         setPassword('');
         onClose();
       }
@@ -141,12 +149,34 @@ export const ProfileModal = ({ isOpen, onClose }) => {
 
           <div>
             <label className="field-label">
+              Contraseña actual <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>{password ? '(obligatoria)' : '(solo si cambias tu contraseña)'}</span>
+            </label>
+            <div style={{ position: 'relative' }}>
+              <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="password"
+                name="currentPassword"
+                autoComplete="current-password"
+                placeholder="Ingresa tu contraseña actual"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required={Boolean(password)}
+                className="input-field"
+                style={{ paddingLeft: '36px' }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">
               Nueva contraseña <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>(opcional, mín. 8 caracteres)</span>
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="password"
+                name="newPassword"
+                autoComplete="new-password"
                 placeholder="Déjalo vacío para mantener la actual"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -1,17 +1,50 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, Suspense, lazy } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Navbar } from '../components/Navbar';
 import { AppointmentCard } from '../components/AppointmentCard';
-import { CalendarView } from '../components/CalendarView';
-import { FamilyView } from '../components/FamilyView';
-import { DocumentsVaultView } from '../components/DocumentsVaultView';
-import { CreateAppointmentModal } from '../components/CreateAppointmentModal';
-import { AppointmentDetailModal } from '../components/AppointmentDetailModal';
-import { FamilyManagerModal } from '../components/FamilyManagerModal';
-import { ProfileModal } from '../components/ProfileModal';
 import { api } from '../services/api';
 import { formatDateParts, formatHourShort, getAppointmentUrgency, getLocalTodayYmd } from '../utils/dateUtils';
 import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope } from 'lucide-react';
+
+const CalendarView = lazy(() => import('../components/CalendarView').then((m) => ({ default: m.CalendarView })));
+const FamilyView = lazy(() => import('../components/FamilyView').then((m) => ({ default: m.FamilyView })));
+const DocumentsVaultView = lazy(() => import('../components/DocumentsVaultView').then((m) => ({ default: m.DocumentsVaultView })));
+const CreateAppointmentModal = lazy(() => import('../components/CreateAppointmentModal').then((m) => ({ default: m.CreateAppointmentModal })));
+const AppointmentDetailModal = lazy(() => import('../components/AppointmentDetailModal').then((m) => ({ default: m.AppointmentDetailModal })));
+const FamilyManagerModal = lazy(() => import('../components/FamilyManagerModal').then((m) => ({ default: m.FamilyManagerModal })));
+const ProfileModal = lazy(() => import('../components/ProfileModal').then((m) => ({ default: m.ProfileModal })));
+
+const sortCitas = (list) =>
+  [...list].sort((a, b) => {
+    const aEmpty = !a.fecha;
+    const bEmpty = !b.fecha;
+    if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+    const dateCmp = String(a.fecha || '').localeCompare(String(b.fecha || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(a.hora || '').localeCompare(String(b.hora || ''));
+  });
+
+const normalizeCitaSummary = (cita) => {
+  const docs = Array.isArray(cita.documentos) ? cita.documentos : null;
+  return {
+    ...cita,
+    tipo: cita.tipo || 'Consulta',
+    total_documentos: docs ? docs.length : Number(cita.total_documentos) || 0,
+    documentos_completados: docs
+      ? docs.filter((d) => Number(d.completado) === 1).length
+      : Number(cita.documentos_completados) || 0,
+    archivos_adjuntos: docs
+      ? docs.filter((d) => Boolean(d.file_name || d.file_path)).length
+      : Number(cita.archivos_adjuntos) || 0
+  };
+};
+
+const ViewFallback = () => (
+  <div className="cards-grid two-col">
+    <div className="skeleton" style={{ height: '132px' }} />
+    <div className="skeleton" style={{ height: '132px' }} />
+  </div>
+);
 
 export const DashboardPage = () => {
   const { user } = useAuth();
@@ -25,6 +58,7 @@ export const DashboardPage = () => {
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('Todos');
   const [selectedFamiliarFilter, setSelectedFamiliarFilter] = useState('todos');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createInitialDate, setCreateInitialDate] = useState('');
@@ -33,7 +67,7 @@ export const DashboardPage = () => {
   const [selectedCitaId, setSelectedCitaId] = useState(null);
   const [vaultRefreshKey, setVaultRefreshKey] = useState(0);
 
-  const fetchFamiliares = async () => {
+  const fetchFamiliares = useCallback(async () => {
     try {
       const res = await api.get('/familiares');
       if (res.success && res.familiares) {
@@ -46,9 +80,9 @@ export const DashboardPage = () => {
     } catch (e) {
       console.error('Error fetching familiares:', e);
     }
-  };
+  }, []);
 
-  const fetchCitas = async () => {
+  const fetchCitas = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -61,25 +95,140 @@ export const DashboardPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchFamiliares();
     fetchCitas();
-  }, []);
+  }, [fetchFamiliares, fetchCitas]);
 
-  const handleFamilyUpdate = (deletedFamiliarId) => {
-    if (deletedFamiliarId && String(selectedFamiliarFilter) === String(deletedFamiliarId)) {
-      setSelectedFamiliarFilter('todos');
+  const handleFamilyUpdate = useCallback((change) => {
+    if (!change) {
+      fetchFamiliares();
+      fetchCitas();
+      return;
     }
-    fetchFamiliares();
-    fetchCitas();
-  };
 
-  const handleOpenCreate = (dateStr = '') => {
+    if (change.type === 'created' && change.familiar) {
+      setFamiliares((prev) => [...prev, change.familiar]);
+    } else if (change.type === 'updated' && change.familiar) {
+      const fam = change.familiar;
+      setFamiliares((prev) => prev.map((f) => (f.id === fam.id ? fam : f)));
+      setCitas((prev) =>
+        prev.map((c) =>
+          String(c.familiar_id) === String(fam.id)
+            ? {
+                ...c,
+                familiar_nombre: fam.nombre,
+                familiar_parentesco: fam.parentesco,
+                familiar_color: fam.color_tag
+              }
+            : c
+        )
+      );
+      setVaultRefreshKey((k) => k + 1);
+    } else if (change.type === 'deleted' && change.familiarId) {
+      const delId = String(change.familiarId);
+      setFamiliares((prev) => prev.filter((f) => String(f.id) !== delId));
+      setSelectedFamiliarFilter((current) => (String(current) === delId ? 'todos' : current));
+      setCitas((prev) =>
+        prev.map((c) =>
+          String(c.familiar_id) === delId
+            ? {
+                ...c,
+                familiar_id: null,
+                familiar_nombre: null,
+                familiar_parentesco: null,
+                familiar_color: null
+              }
+            : c
+        )
+      );
+      setVaultRefreshKey((k) => k + 1);
+    }
+  }, [fetchFamiliares, fetchCitas]);
+
+  const handleCreateSuccess = useCallback((createdCita) => {
+    if (createdCita) {
+      const normalized = normalizeCitaSummary(createdCita);
+      setCitas((prev) => sortCitas([...prev, normalized]));
+    } else {
+      fetchCitas();
+    }
+  }, [fetchCitas]);
+
+  const handleAppointmentUpdate = useCallback((change) => {
+    if (!change) {
+      fetchCitas();
+      setVaultRefreshKey((k) => k + 1);
+      return;
+    }
+
+    if (change.type === 'cita_updated' && change.cita) {
+      const normalized = normalizeCitaSummary(change.cita);
+      setCitas((prev) => sortCitas(prev.map((c) => (c.id === normalized.id ? normalized : c))));
+    } else if (change.type === 'cita_docs_updated' && change.citaId) {
+      setCitas((prev) =>
+        prev.map((c) => (c.id === change.citaId ? { ...c, ...change.counts } : c))
+      );
+      if (change.vaultChanged) {
+        setVaultRefreshKey((k) => k + 1);
+      }
+    } else if (change.type === 'cita_deleted' && change.citaId) {
+      setCitas((prev) => prev.filter((c) => c.id !== change.citaId));
+      if (change.vaultChanged) {
+        setVaultRefreshKey((k) => k + 1);
+      }
+    }
+  }, [fetchCitas]);
+
+  const handleOpenCreate = useCallback((dateStr = '') => {
     setCreateInitialDate(dateStr);
     setIsCreateModalOpen(true);
-  };
+  }, []);
+
+  const handleOpenCreateDefault = useCallback(() => {
+    handleOpenCreate('');
+  }, [handleOpenCreate]);
+
+  const handleCloseCreate = useCallback(() => {
+    setIsCreateModalOpen(false);
+    setCreateInitialDate('');
+  }, []);
+
+  const handleSelectCita = useCallback((cita) => {
+    setSelectedCitaId(cita.id);
+  }, []);
+
+  const handleOpenCitaById = useCallback((id) => {
+    setSelectedCitaId(id);
+  }, []);
+
+  const handleCloseDetail = useCallback(() => {
+    setSelectedCitaId(null);
+  }, []);
+
+  const handleOpenFamilyManager = useCallback(() => {
+    setIsFamilyModalOpen(true);
+  }, []);
+
+  const handleCloseFamilyManager = useCallback(() => {
+    setIsFamilyModalOpen(false);
+  }, []);
+
+  const handleOpenProfile = useCallback(() => {
+    setIsProfileModalOpen(true);
+  }, []);
+
+  const handleCloseProfile = useCallback(() => {
+    setIsProfileModalOpen(false);
+  }, []);
+
+  const handleInspectPatientAgenda = useCallback((famId) => {
+    setSelectedFamiliarFilter(famId);
+    setSelectedStatusFilter('Todas');
+    setActiveTab('agenda');
+  }, []);
 
   // Citas filtradas por ámbito de paciente (base para estadísticas consistentes)
   const patientScopedCitas = useMemo(() => {
@@ -103,9 +252,9 @@ export const DashboardPage = () => {
     return patientScopedCitas.find((c) => c.estado === 'Pendiente' && c.fecha && c.fecha >= todayStr) || null;
   }, [patientScopedCitas]);
 
-  // Lista final filtrada por estado, tipo y búsqueda
+  // Lista final filtrada por estado, tipo y búsqueda diferida
   const filteredCitas = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return patientScopedCitas.filter((c) => {
       if (selectedStatusFilter === 'Activas' && c.estado !== 'Pendiente' && c.estado !== 'Por agendar') return false;
       if (selectedStatusFilter === 'Pendiente' && c.estado !== 'Pendiente') return false;
@@ -124,7 +273,7 @@ export const DashboardPage = () => {
         (c.familiar_nombre || '').toLowerCase().includes(q)
       );
     });
-  }, [patientScopedCitas, selectedStatusFilter, selectedTypeFilter, searchQuery]);
+  }, [patientScopedCitas, selectedStatusFilter, selectedTypeFilter, deferredSearchQuery]);
 
   const navCounts = useMemo(() => ({
     agenda: citas.filter((c) => c.estado === 'Pendiente' || c.estado === 'Por agendar').length,
@@ -141,8 +290,8 @@ export const DashboardPage = () => {
       <Navbar
         activeTab={activeTab}
         onChangeTab={setActiveTab}
-        onOpenCreateModal={() => handleOpenCreate('')}
-        onOpenProfile={() => setIsProfileModalOpen(true)}
+        onOpenCreateModal={handleOpenCreateDefault}
+        onOpenProfile={handleOpenProfile}
         counts={navCounts}
       />
 
@@ -159,7 +308,7 @@ export const DashboardPage = () => {
               </div>
               <button
                 type="button"
-                onClick={() => handleOpenCreate('')}
+                onClick={handleOpenCreateDefault}
                 className="btn-primary"
               >
                 <Plus size={16} />
@@ -384,7 +533,7 @@ export const DashboardPage = () => {
                   <AppointmentCard
                     key={cita.id}
                     cita={cita}
-                    onClick={(c) => setSelectedCitaId(c.id)}
+                    onClick={handleSelectCita}
                   />
                 ))}
               </div>
@@ -399,7 +548,7 @@ export const DashboardPage = () => {
                     ? 'Prueba con otro término o limpia los filtros.'
                     : 'Agenda una nueva consulta, examen o guarda una orden "Por agendar".'}
                 </p>
-                <button type="button" onClick={() => handleOpenCreate('')} className="btn-primary">
+                <button type="button" onClick={handleOpenCreateDefault} className="btn-primary">
                   <Plus size={16} />
                   <span>Crear primer registro</span>
                 </button>
@@ -409,62 +558,83 @@ export const DashboardPage = () => {
         )}
 
         {activeTab === 'calendario' && (
-          <CalendarView
-            citas={citas}
-            onSelectCita={(c) => setSelectedCitaId(c.id)}
-            onCreateForDate={(dateStr) => handleOpenCreate(dateStr)}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <CalendarView
+              citas={citas}
+              onSelectCita={handleSelectCita}
+              onCreateForDate={handleOpenCreate}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'familia' && (
-          <FamilyView
-            user={user}
-            familiares={familiares}
-            citas={citas}
-            onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
-            onInspectPatientAgenda={(famId) => {
-              setSelectedFamiliarFilter(famId);
-              setSelectedStatusFilter('Todas');
-              setActiveTab('agenda');
-            }}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <FamilyView
+              user={user}
+              familiares={familiares}
+              citas={citas}
+              onOpenFamilyManager={handleOpenFamilyManager}
+              onInspectPatientAgenda={handleInspectPatientAgenda}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'documentos' && (
-          <DocumentsVaultView
-            familiares={familiares}
-            refreshKey={vaultRefreshKey}
-            onOpenCita={(id) => setSelectedCitaId(id)}
-          />
+          <Suspense fallback={<ViewFallback />}>
+            <DocumentsVaultView
+              familiares={familiares}
+              refreshKey={vaultRefreshKey}
+              onOpenCita={handleOpenCitaById}
+            />
+          </Suspense>
         )}
       </main>
 
-      {/* Modals */}
-      <CreateAppointmentModal
-        isOpen={isCreateModalOpen}
-        initialDate={createInitialDate}
-        onClose={() => { setIsCreateModalOpen(false); setCreateInitialDate(''); }}
-        onSuccess={() => { fetchCitas(); fetchFamiliares(); setVaultRefreshKey((k) => k + 1); }}
-        onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
-      />
+      {/* Modals montados bajo demanda con code-splitting */}
+      {isCreateModalOpen && (
+        <Suspense fallback={null}>
+          <CreateAppointmentModal
+            isOpen={isCreateModalOpen}
+            initialDate={createInitialDate}
+            familiares={familiares}
+            onClose={handleCloseCreate}
+            onSuccess={handleCreateSuccess}
+            onOpenFamilyManager={handleOpenFamilyManager}
+          />
+        </Suspense>
+      )}
 
-      <AppointmentDetailModal
-        citaId={selectedCitaId}
-        isOpen={!!selectedCitaId}
-        onClose={() => setSelectedCitaId(null)}
-        onUpdate={() => { fetchCitas(); setVaultRefreshKey((k) => k + 1); }}
-      />
+      {Boolean(selectedCitaId) && (
+        <Suspense fallback={null}>
+          <AppointmentDetailModal
+            citaId={selectedCitaId}
+            isOpen={Boolean(selectedCitaId)}
+            familiares={familiares}
+            onClose={handleCloseDetail}
+            onUpdate={handleAppointmentUpdate}
+          />
+        </Suspense>
+      )}
 
-      <FamilyManagerModal
-        isOpen={isFamilyModalOpen}
-        onClose={() => setIsFamilyModalOpen(false)}
-        onUpdate={handleFamilyUpdate}
-      />
+      {isFamilyModalOpen && (
+        <Suspense fallback={null}>
+          <FamilyManagerModal
+            isOpen={isFamilyModalOpen}
+            familiares={familiares}
+            onClose={handleCloseFamilyManager}
+            onUpdate={handleFamilyUpdate}
+          />
+        </Suspense>
+      )}
 
-      <ProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-      />
+      {isProfileModalOpen && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={isProfileModalOpen}
+            onClose={handleCloseProfile}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -247,26 +247,103 @@ async function runAudit() {
     assert.strictEqual(porAgendarRes.body.cita.tipo, 'Examen');
     assert.strictEqual(porAgendarRes.body.cita.google_calendar_url, null);
 
-    // Usuario A puede obtener acceso al archivo
+    // Usuario A puede obtener acceso al archivo (con Cache-Control: no-store)
     const fileUrlRes = await request(port, 'GET', `/documentos/${docId}/file`, null, tokenA);
     assert.strictEqual(fileUrlRes.status, 200);
+    assert.strictEqual(fileUrlRes.headers['cache-control'], 'no-store');
+
+    // Descarga directa local debe incluir attachment + CSP sandbox + no-store
+    const downloadRes = await request(port, 'GET', `/documentos/${docId}/file/download`, null, tokenA);
+    assert.strictEqual(downloadRes.status, 200);
+    assert.strictEqual(downloadRes.headers['cache-control'], 'no-store');
+    assert.strictEqual(downloadRes.headers['content-security-policy'], 'sandbox');
+    assert.ok(String(downloadRes.headers['content-disposition'] || '').startsWith('attachment;'));
 
     // Usuario B NO puede ver ni descargar el archivo médico del Usuario A (IDOR)
     const idorFileRes = await request(port, 'GET', `/documentos/${docId}/file`, null, tokenB);
     assert.strictEqual(idorFileRes.status, 404, 'Otro usuario no puede acceder a archivos médicos ajenos');
+
+    // Paginación en GET /api/citas y GET /api/documentos
+    console.log('[9b/15] Paginación (?limit=&offset=), familiar_id inválido y tope de 30 documentos...');
+    const pagedCitas = await request(port, 'GET', '/citas?limit=1&offset=0', null, tokenA);
+    assert.strictEqual(pagedCitas.status, 200);
+    assert.strictEqual(pagedCitas.body.citas.length, 1);
+
+    const pagedCitasOffset = await request(port, 'GET', '/citas?limit=1&offset=1', null, tokenA);
+    assert.strictEqual(pagedCitasOffset.status, 200);
+    assert.strictEqual(pagedCitasOffset.body.citas.length, 1);
+    assert.notStrictEqual(pagedCitasOffset.body.citas[0].id, pagedCitas.body.citas[0].id);
+
+    const pagedDocs = await request(port, 'GET', '/documentos?limit=1&offset=0', null, tokenA);
+    assert.strictEqual(pagedDocs.status, 200);
+    assert.strictEqual(pagedDocs.body.documentos.length, 1);
+
+    const badLimitRes = await request(port, 'GET', '/citas?limit=abc', null, tokenA);
+    assert.strictEqual(badLimitRes.status, 400);
+
+    // familiar_id inválido en query y body -> 400
+    const badFamQueryCitas = await request(port, 'GET', '/citas?familiar_id=abc', null, tokenA);
+    assert.strictEqual(badFamQueryCitas.status, 400);
+
+    const badFamQueryDocs = await request(port, 'GET', '/documentos?familiar_id=abc', null, tokenA);
+    assert.strictEqual(badFamQueryDocs.status, 400);
+
+    const badFamCreate = await request(port, 'POST', '/citas', {
+      familiar_id: 'no-numerico',
+      titulo: 'Cita Inválida',
+      especialidad: 'General',
+      fecha: '2026-12-21',
+      hora: '10:00',
+      lugar: 'Clínica'
+    }, tokenA);
+    assert.strictEqual(badFamCreate.status, 400);
+
+    const badFamUpdate = await request(port, 'PUT', `/citas/${cita.id}`, {
+      familiar_id: 'no-numerico'
+    }, tokenA);
+    assert.strictEqual(badFamUpdate.status, 400);
+
+    // Tope de 30 documentos en createCita -> 400
+    const tooManyDocs = Array.from({ length: 31 }, (_, i) => ({ nombre: `Doc ${i + 1}`, categoria: 'Requisito' }));
+    const tooManyDocsRes = await request(port, 'POST', '/citas', {
+      titulo: 'Cita con exceso de documentos',
+      especialidad: 'General',
+      fecha: '2026-12-22',
+      hora: '11:00',
+      lugar: 'Clínica Central',
+      documentos: tooManyDocs
+    }, tokenA);
+    assert.strictEqual(tooManyDocsRes.status, 400, 'Debe rechazar más de 30 documentos en createCita');
 
     // Eliminar archivo adjunto limpiamente
     const delFileRes = await request(port, 'DELETE', `/documentos/${docId}/file`, null, tokenA);
     assert.strictEqual(delFileRes.status, 200);
     assert.strictEqual(delFileRes.body.documento.file_path, null);
 
-    // 10. Actualizar Perfil + revocación de sesión anterior con token_version + ID inválido 400
-    console.log('[10/12] Perfil, revocación de JWT al cambiar clave y rechazo 400 en ID no numérico...');
+    // 10. Actualizar Perfil + currentPassword obligatorio + revocación de sesión anterior con token_version + ID inválido 400
+    console.log('[10/15] Perfil, currentPassword obligatorio, revocación de JWT y rechazo 400 en ID no numérico...');
     const badIdRes = await request(port, 'GET', '/citas/abc', null, tokenA);
     assert.strictEqual(badIdRes.status, 400, 'ID no numérico debe devolver 400 y no 500');
 
+    // Cambiar password sin currentPassword -> 400
+    const noCurrentPassRes = await request(port, 'PUT', '/users/profile', {
+      nombre: 'Alejandra Pérez Gómez',
+      password: 'NuevaPasswordSegura456'
+    }, tokenA);
+    assert.strictEqual(noCurrentPassRes.status, 400, 'Debe exigir currentPassword para cambiar contraseña');
+
+    // Cambiar password con currentPassword incorrecta -> 401
+    const wrongCurrentPassRes = await request(port, 'PUT', '/users/profile', {
+      nombre: 'Alejandra Pérez Gómez',
+      currentPassword: 'PasswordIncorrecta999',
+      password: 'NuevaPasswordSegura456'
+    }, tokenA);
+    assert.strictEqual(wrongCurrentPassRes.status, 401, 'Debe rechazar currentPassword incorrecta');
+
+    // Cambiar password con currentPassword válida -> 200
     const profileRes = await request(port, 'PUT', '/users/profile', {
       nombre: 'Alejandra Pérez Gómez',
+      currentPassword: 'PasswordSegura123',
       password: 'NuevaPasswordSegura456'
     }, tokenA);
     assert.strictEqual(profileRes.status, 200);
@@ -281,17 +358,33 @@ async function runAudit() {
     const freshMeRes = await request(port, 'GET', '/auth/me', null, profileRes.body.token);
     assert.strictEqual(freshMeRes.status, 200);
 
-    // 11. Seguridad: Acceso sin Token JWT
-    console.log('[11/12] Seguridad: Acceso sin Token JWT...');
+    // 11. Seguridad: POST /api/auth/logout revoca el token vigente e invalida caché
+    console.log('[11/15] Seguridad: POST /api/auth/logout revoca token inmediatamente...');
+    const logoutRes = await request(port, 'POST', '/auth/logout', null, profileRes.body.token);
+    assert.strictEqual(logoutRes.status, 200);
+
+    const afterLogoutRes = await request(port, 'GET', '/auth/me', null, profileRes.body.token);
+    assert.strictEqual(afterLogoutRes.status, 401, 'Token debe quedar revocado tras POST /api/auth/logout');
+
+    // Re-login con la nueva contraseña para continuar pruebas
+    const reloginA = await request(port, 'POST', '/auth/login', {
+      email: emailA,
+      password: 'NuevaPasswordSegura456'
+    });
+    assert.strictEqual(reloginA.status, 200);
+    const freshTokenA = reloginA.body.token;
+
+    // 12. Seguridad: Acceso sin Token JWT
+    console.log('[12/15] Seguridad: Acceso sin Token JWT...');
     const unauthRes = await request(port, 'GET', '/familiares');
     assert.strictEqual(unauthRes.status, 401);
 
-    // 12. Estandarización 404 (usando el nuevo token vigente)
-    console.log('[12/12] Estandarización 404...');
-    const notFoundRes = await request(port, 'GET', '/familiares/999999', null, profileRes.body.token);
+    // 13. Estandarización 404 (usando el nuevo token vigente)
+    console.log('[13/15] Estandarización 404...');
+    const notFoundRes = await request(port, 'GET', '/familiares/999999', null, freshTokenA);
     assert.strictEqual(notFoundRes.status, 404);
 
-    console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: 12/12 pruebas de seguridad y funcionalidad aprobadas.');
+    console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: todas las pruebas de seguridad y funcionalidad aprobadas.');
   } catch (err) {
     console.error('\n❌ ERROR EN AUDITORÍA QA:', err);
     process.exitCode = 1;

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { register, login, googleAuth, getMe } = require('../controllers/authController');
+const { register, login, googleAuth, getMe, logout } = require('../controllers/authController');
 const { verifyToken } = require('../middlewares/authMiddleware');
 const { createRateLimiter } = require('../middlewares/securityMiddleware');
 
@@ -15,7 +15,8 @@ router.post('/register', authWriteLimiter, register);
 router.post('/login', authWriteLimiter, login);
 router.post('/google', authWriteLimiter, googleAuth);
 
-// Ruta de verificación de sesión (sin rate limit restrictivo)
+// Rutas autenticadas de sesión
 router.get('/me', verifyToken, getMe);
+router.post('/logout', verifyToken, logout);
 
 module.exports = router;

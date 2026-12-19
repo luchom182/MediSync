@@ -9,7 +9,11 @@ const errorHandler = (err, req, res, next) => {
   }
 
   const statusCode = err.statusCode || 500;
-  const message = err.message || 'Error interno del servidor.';
+  const isProd = process.env.NODE_ENV === 'production';
+  const message =
+    isProd && statusCode >= 500
+      ? 'Error interno del servidor.'
+      : err.message || 'Error interno del servidor.';
 
   res.status(statusCode).json({
     success: false,

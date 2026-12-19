@@ -13,6 +13,39 @@ if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'test') {
 
 const JWT_SECRET = process.env.JWT_SECRET || 'medisync_dev_fallback_secret_not_for_prod';
 
+// Caché en memoria de token_version por userId (TTL 45s, máx 2000 entradas)
+const TOKEN_VERSION_TTL_MS = 45 * 1000;
+const TOKEN_VERSION_CACHE_MAX = 2000;
+const tokenVersionCache = new Map();
+
+const getCachedTokenVersion = (userId) => {
+  const key = String(userId);
+  const entry = tokenVersionCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    tokenVersionCache.delete(key);
+    return null;
+  }
+  return entry.tokenVersion;
+};
+
+const setCachedTokenVersion = (userId, tokenVersion) => {
+  const key = String(userId);
+  if (tokenVersionCache.size >= TOKEN_VERSION_CACHE_MAX && !tokenVersionCache.has(key)) {
+    const oldestKey = tokenVersionCache.keys().next().value;
+    if (oldestKey !== undefined) tokenVersionCache.delete(oldestKey);
+  }
+  tokenVersionCache.set(key, {
+    tokenVersion,
+    expiresAt: Date.now() + TOKEN_VERSION_TTL_MS
+  });
+};
+
+const invalidateTokenVersionCache = (userId) => {
+  if (userId === undefined || userId === null) return;
+  tokenVersionCache.delete(String(userId));
+};
+
 const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -25,17 +58,21 @@ const verifyToken = async (req, res, next) => {
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const dbUser = await get('SELECT id, token_version FROM users WHERE id = ?', [decoded.id]);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    let currentVersion = getCachedTokenVersion(decoded.id);
 
-    if (!dbUser) {
-      return res.status(401).json({
-        success: false,
-        error: 'Sesión inválida. Usuario no encontrado.'
-      });
+    if (currentVersion === null) {
+      const dbUser = await get('SELECT id, token_version FROM users WHERE id = ?', [decoded.id]);
+      if (!dbUser) {
+        return res.status(401).json({
+          success: false,
+          error: 'Sesión inválida. Usuario no encontrado.'
+        });
+      }
+      currentVersion = Number(dbUser.token_version) || 1;
+      setCachedTokenVersion(decoded.id, currentVersion);
     }
 
-    const currentVersion = Number(dbUser.token_version) || 1;
     const tokenVersion = Number(decoded.tv) || 1;
 
     if (tokenVersion !== currentVersion) {
@@ -57,5 +94,6 @@ const verifyToken = async (req, res, next) => {
 
 module.exports = {
   verifyToken,
-  JWT_SECRET
+  JWT_SECRET,
+  invalidateTokenVersionCache
 };

@@ -3,20 +3,26 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
 const { get, run } = require('../config/database');
-const { JWT_SECRET } = require('../middlewares/authMiddleware');
+const { JWT_SECRET, invalidateTokenVersionCache } = require('../middlewares/authMiddleware');
 const { checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
-const getGoogleClient = () => new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+let googleClientInstance = null;
+const getGoogleClient = () => {
+  if (!googleClientInstance) {
+    googleClientInstance = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  }
+  return googleClientInstance;
+};
 const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
 
 const signUserToken = (user) =>
   jwt.sign(
     { id: user.id, email: user.email, rol: user.rol, tv: Number(user.token_version) || 1 },
     JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '7d', algorithm: 'HS256' }
   );
 
 // Registro de usuario tradicional
@@ -160,7 +166,7 @@ const googleAuth = async (req, res, next) => {
           audience: process.env.GOOGLE_CLIENT_ID
         });
         const payload = ticket.getPayload();
-        if (!payload || !payload.email || payload.email_verified === false) {
+        if (!payload || !payload.email || payload.email_verified !== true) {
           return res.status(401).json({ success: false, error: 'Cuenta de Google no verificada.' });
         }
         email = normalizeEmail(payload.email);
@@ -198,6 +204,7 @@ const googleAuth = async (req, res, next) => {
            WHERE id = ?`,
           [google_id, avatar_url, rotatedHash, user.id]
         );
+        invalidateTokenVersionCache(user.id);
       } else {
         await run(
           'UPDATE users SET avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
@@ -241,9 +248,28 @@ const getMe = async (req, res, next) => {
   }
 };
 
+// Cerrar sesión revocando todos los JWT vigentes del usuario
+const logout = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    await run(
+      'UPDATE users SET token_version = COALESCE(token_version, 1) + 1 WHERE id = ?',
+      [userId]
+    );
+    invalidateTokenVersionCache(userId);
+    res.json({
+      success: true,
+      message: 'Sesión cerrada exitosamente.'
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   register,
   login,
   googleAuth,
-  getMe
+  getMe,
+  logout
 };

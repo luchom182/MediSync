@@ -1,34 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save, Share2 } from 'lucide-react';
 import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { formatDateParts, formatHourShort } from '../utils/dateUtils';
+import { TIPOS, ESTADOS, ESPECIALIDADES } from '../utils/constants';
 
-const TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
-const ESTADOS = ['Por agendar', 'Pendiente', 'Completada', 'Cancelada'];
-const ESPECIALIDADES = [
-  'Medicina General',
-  'Neurocirugía',
-  'Otorrinolaringología',
-  'Neumología',
-  'Cardiología',
-  'Ginecología',
-  'Alergología',
-  'Medicina del Dolor',
-  'Odontología',
-  'Dermatología',
-  'Oftalmología',
-  'Pediatría',
-  'Imágenes Diagnósticas',
-  'Laboratorio',
-  'Otra'
-];
+const buildEditForm = (c) => ({
+  familiar_id: c.familiar_id ? String(c.familiar_id) : '',
+  tipo: c.tipo || 'Consulta',
+  estado: c.estado || 'Pendiente',
+  titulo: c.titulo || '',
+  especialidad: c.especialidad || 'Medicina General',
+  doctor: c.doctor || '',
+  fecha: c.fecha || '',
+  hora: (c.hora || '').slice(0, 5),
+  lugar: c.lugar || '',
+  notas: c.notas || ''
+});
 
-export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) => {
+const summarizeDocs = (docs = []) => ({
+  total_documentos: docs.length,
+  documentos_completados: docs.filter((d) => Number(d.completado) === 1).length,
+  archivos_adjuntos: docs.filter((d) => Boolean(d.file_name || d.file_path)).length
+});
+
+export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClose, onUpdate }) => {
   const { showToast, confirm } = useToast();
   const [citaDetail, setCitaDetail] = useState(null);
-  const [familiares, setFamiliares] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -47,48 +46,80 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
     notas: ''
   });
 
-  const fetchDetail = async () => {
-    if (!citaId) return;
+  useEffect(() => {
+    if (!isOpen || !citaId) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    setIsEditing(false);
     setLoading(true);
     setError(null);
-    try {
-      const [citaRes, famRes] = await Promise.all([
-        api.get(`/citas/${citaId}`),
-        api.get('/familiares').catch(() => ({ success: false, familiares: [] }))
-      ]);
 
-      if (citaRes.success && citaRes.cita) {
-        const c = citaRes.cita;
-        setCitaDetail(c);
-        setEditForm({
-          familiar_id: c.familiar_id ? String(c.familiar_id) : '',
-          tipo: c.tipo || 'Consulta',
-          estado: c.estado || 'Pendiente',
-          titulo: c.titulo || '',
-          especialidad: c.especialidad || 'Medicina General',
-          doctor: c.doctor || '',
-          fecha: c.fecha || '',
-          hora: (c.hora || '').slice(0, 5),
-          lugar: c.lugar || '',
-          notas: c.notas || ''
-        });
-      }
-      if (famRes.success && famRes.familiares) {
-        setFamiliares(famRes.familiares);
-      }
-    } catch (err) {
-      setError(err.message || 'Error al cargar detalle de la cita.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    api
+      .get(`/citas/${citaId}`, { signal: controller.signal })
+      .then((citaRes) => {
+        if (cancelled) return;
+        if (citaRes.success && citaRes.cita) {
+          setCitaDetail(citaRes.cita);
+          setEditForm(buildEditForm(citaRes.cita));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && err?.name !== 'AbortError') {
+          setError(err.message || 'Error al cargar detalle de la cita.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
-  useEffect(() => {
-    if (isOpen && citaId) {
-      setIsEditing(false);
-      fetchDetail();
-    }
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [isOpen, citaId]);
+
+  const handleDocumentChange = useCallback(
+    (change) => {
+      if (!change) return;
+
+      setCitaDetail((prev) => {
+        if (!prev) return prev;
+        const prevDocs = prev.documentos || [];
+        let nextDocs = prevDocs;
+
+        if (change.type === 'added' && change.documento) {
+          nextDocs = [...prevDocs, change.documento];
+        } else if (
+          (change.type === 'updated' || change.type === 'file_uploaded' || change.type === 'file_removed') &&
+          change.documento
+        ) {
+          nextDocs = prevDocs.map((d) => (d.id === change.documento.id ? change.documento : d));
+        } else if (change.type === 'deleted') {
+          nextDocs = prevDocs.filter((d) => d.id !== change.docId);
+        }
+
+        const counts = summarizeDocs(nextDocs);
+        const vaultChanged =
+          change.type === 'file_uploaded' ||
+          change.type === 'file_removed' ||
+          (change.type === 'deleted' && change.hadFile);
+
+        onUpdate({
+          type: 'cita_docs_updated',
+          citaId: prev.id,
+          counts,
+          vaultChanged
+        });
+
+        return { ...prev, documentos: nextDocs };
+      });
+    },
+    [onUpdate]
+  );
 
   if (!isOpen) return null;
 
@@ -101,10 +132,13 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
     }
 
     try {
-      await api.put(`/citas/${citaId}`, { estado: newEstado });
+      const res = await api.put(`/citas/${citaId}`, { estado: newEstado });
       showToast(`Estado actualizado a ${newEstado}.`, 'success');
-      fetchDetail();
-      onUpdate();
+      if (res.success && res.cita) {
+        setCitaDetail(res.cita);
+        setEditForm(buildEditForm(res.cita));
+        onUpdate({ type: 'cita_updated', cita: res.cita });
+      }
     } catch (err) {
       showToast(err.message || 'Error al cambiar estado.', 'error');
     }
@@ -119,11 +153,12 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
         familiar_id: editForm.familiar_id ? parseInt(editForm.familiar_id, 10) : null
       };
       const res = await api.put(`/citas/${citaId}`, payload);
-      if (res.success) {
+      if (res.success && res.cita) {
         setCitaDetail(res.cita);
+        setEditForm(buildEditForm(res.cita));
         setIsEditing(false);
         showToast('Cambios guardados correctamente.', 'success');
-        onUpdate();
+        onUpdate({ type: 'cita_updated', cita: res.cita });
       }
     } catch (err) {
       showToast(err.message || 'Error al actualizar la cita.', 'error');
@@ -143,7 +178,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
     try {
       await api.delete(`/citas/${citaId}`);
       showToast('Cita eliminada.', 'info');
-      onUpdate();
+      const hadFiles = (citaDetail?.documentos || []).some((d) => Boolean(d.file_name || d.file_path));
+      onUpdate({ type: 'cita_deleted', citaId, vaultChanged: hadFiles });
       onClose();
     } catch (err) {
       showToast(err.message || 'Error al eliminar cita.', 'error');
@@ -478,10 +514,7 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
             <DocumentChecklist
               citaId={citaId}
               documentos={citaDetail.documentos}
-              onUpdate={() => {
-                fetchDetail();
-                onUpdate();
-              }}
+              onUpdate={handleDocumentChange}
             />
 
             {/* Acciones inferiores */}

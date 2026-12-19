@@ -90,10 +90,26 @@ const resolveSafeLocalPath = (relativeKey) => {
 };
 
 /**
+ * Lee los primeros N bytes de un archivo en disco para validar magic bytes
+ * sin cargar archivos grandes o inválidos en RAM.
+ */
+const readFileHeaderBytes = async (filePath, length = 16) => {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const headerBuf = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(headerBuf, 0, length, 0);
+    return headerBuf.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+};
+
+/**
  * Sube una foto o PDF médico al bucket privado de Supabase Storage
  * (o a server/uploads/ privado en modo local).
+ * Soporta filePath (multer.diskStorage en tmpdir) o buffer en memoria.
  */
-const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, mimeType }) => {
+const uploadMedicalFile = async ({ userId, citaId, docId, filePath, buffer, originalName, mimeType }) => {
   const ext = MIME_EXTENSIONS[mimeType];
   if (!ext) {
     const err = new Error('Tipo de archivo no permitido. Solo PDF, JPG, PNG o WEBP.');
@@ -101,7 +117,16 @@ const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, 
     throw err;
   }
 
-  if (!hasValidMagicBytes(buffer, mimeType)) {
+  let headerBuffer = buffer;
+  let fileSize = Buffer.isBuffer(buffer) ? buffer.length : 0;
+
+  if (filePath) {
+    const stat = await fs.promises.stat(filePath);
+    fileSize = stat.size;
+    headerBuffer = await readFileHeaderBytes(filePath, 16);
+  }
+
+  if (!hasValidMagicBytes(headerBuffer, mimeType)) {
     const err = new Error('El contenido del archivo no coincide con un PDF o imagen válida.');
     err.statusCode = 400;
     throw err;
@@ -112,9 +137,10 @@ const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, 
   const safeDisplayName = sanitizeFileName(originalName, mimeType);
 
   if (useSupabaseStorage) {
+    const payload = filePath ? await fs.promises.readFile(filePath) : buffer;
     const { error } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
-      .upload(objectKey, buffer, {
+      .upload(objectKey, payload, {
         contentType: mimeType,
         upsert: false
       });
@@ -130,20 +156,24 @@ const uploadMedicalFile = async ({ userId, citaId, docId, buffer, originalName, 
       file_path: objectKey,
       file_name: safeDisplayName,
       file_mime: mimeType,
-      file_size: buffer.length
+      file_size: fileSize
     };
   }
 
   // Respaldo privado local en desarrollo/pruebas
   const fullPath = resolveSafeLocalPath(objectKey);
   ensureLocalDir(path.dirname(fullPath));
-  await fs.promises.writeFile(fullPath, buffer);
+  if (filePath) {
+    await fs.promises.copyFile(filePath, fullPath);
+  } else {
+    await fs.promises.writeFile(fullPath, buffer);
+  }
 
   return {
     file_path: objectKey,
     file_name: safeDisplayName,
     file_mime: mimeType,
-    file_size: buffer.length
+    file_size: fileSize
   };
 };
 
@@ -179,29 +209,46 @@ const getMedicalFileAccess = async (objectKey) => {
 };
 
 /**
- * Elimina un archivo médico del bucket privado o disco local.
+ * Elimina múltiples archivos médicos en lote (una sola llamada a Supabase Storage).
  */
-const deleteMedicalFile = async (objectKey) => {
-  if (!objectKey) return;
+const deleteMedicalFiles = async (objectKeys = []) => {
+  const keys = Array.from(new Set((objectKeys || []).filter(Boolean)));
+  if (keys.length === 0) return;
 
   try {
     if (useSupabaseStorage) {
       const { error } = await supabaseAdmin.storage
         .from(BUCKET_NAME)
-        .remove([objectKey]);
+        .remove(keys);
       if (error) {
-        console.warn('[SUPABASE STORAGE DELETE WARNING]:', error.message);
+        console.warn('[SUPABASE STORAGE BATCH DELETE WARNING]:', error.message);
       }
       return;
     }
 
-    const fullPath = resolveSafeLocalPath(objectKey);
-    if (fs.existsSync(fullPath)) {
-      await fs.promises.unlink(fullPath);
-    }
+    await Promise.all(
+      keys.map(async (objectKey) => {
+        try {
+          const fullPath = resolveSafeLocalPath(objectKey);
+          if (fs.existsSync(fullPath)) {
+            await fs.promises.unlink(fullPath);
+          }
+        } catch (err) {
+          console.warn('[STORAGE CLEANUP WARNING]:', err.message);
+        }
+      })
+    );
   } catch (err) {
-    console.warn('[STORAGE CLEANUP WARNING]:', err.message);
+    console.warn('[STORAGE BATCH CLEANUP WARNING]:', err.message);
   }
+};
+
+/**
+ * Elimina un archivo médico del bucket privado o disco local.
+ */
+const deleteMedicalFile = async (objectKey) => {
+  if (!objectKey) return;
+  await deleteMedicalFiles([objectKey]);
 };
 
 module.exports = {
@@ -210,5 +257,6 @@ module.exports = {
   MAX_FILE_SIZE_BYTES,
   uploadMedicalFile,
   getMedicalFileAccess,
-  deleteMedicalFile
+  deleteMedicalFile,
+  deleteMedicalFiles
 };

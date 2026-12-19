@@ -42,7 +42,9 @@ const handleResponse = async (response, hadAuth) => {
       window.dispatchEvent(new CustomEvent('medisync:unauthorized'));
     }
     const errorMsg = data.error || `Error ${response.status}: ${response.statusText}`;
-    throw new Error(errorMsg);
+    const err = new Error(errorMsg);
+    err.status = response.status;
+    throw err;
   }
   return data;
 };
@@ -52,11 +54,12 @@ export const api = {
     fetch(`${API_BASE_URL}/health`, { method: 'GET' }).catch(() => {});
   },
 
-  get: async (endpoint) => {
+  get: async (endpoint, options = {}) => {
     const headers = getHeaders();
     const response = await fetchWithMonitor(`${API_BASE_URL}${endpoint}`, {
       method: 'GET',
-      headers
+      headers,
+      ...(options.signal ? { signal: options.signal } : {})
     });
     return handleResponse(response, Boolean(headers.Authorization));
   },

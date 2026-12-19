@@ -3,11 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 import { CalendarDays, ClipboardList, Users, FolderOpen, Plus, LogOut, Sun, Moon } from 'lucide-react';
-
-const getInitials = (name) => {
-  if (!name) return 'U';
-  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
-};
+import { getInitials } from '../utils/formatters';
 
 const NAV_ITEMS = [
   { id: 'agenda', label: 'Agenda', icon: ClipboardList },

@@ -21,6 +21,7 @@ const checkMaxLength = (fields) => {
 };
 
 module.exports = {
+  POSITIVE_INT_REGEX,
   validateNumericId,
   checkMaxLength
 };
