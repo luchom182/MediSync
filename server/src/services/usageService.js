@@ -11,6 +11,7 @@ const STORAGE_LIMIT_BYTES = STORAGE_LIMIT_MB * 1024 * 1024;
 
 let globalCache = null;
 let globalInFlight = null;
+let cacheVersion = 0;
 
 const getQuotaStatus = (percent) => {
   if (percent >= 90) return 'critical';
@@ -21,10 +22,12 @@ const getQuotaStatus = (percent) => {
 const round2 = (n) => Math.round(n * 100) / 100;
 
 const invalidateStorageUsageCache = () => {
+  cacheVersion += 1;
   globalCache = null;
+  globalInFlight = null;
 };
 
-const computeGlobalUsage = async () => {
+const computeGlobalUsage = async (versionAtStart) => {
   const now = Date.now();
   let dbBytes = 0;
   let storageBytes = 0;
@@ -87,10 +90,12 @@ const computeGlobalUsage = async () => {
     cachedAt: new Date(now).toISOString()
   };
 
-  globalCache = {
-    data,
-    expiresAt: now + CACHE_TTL_MS
-  };
+  if (versionAtStart === cacheVersion) {
+    globalCache = {
+      data,
+      expiresAt: now + CACHE_TTL_MS
+    };
+  }
 
   return data;
 };
@@ -102,9 +107,13 @@ const fetchGlobalUsage = async () => {
   }
 
   if (!globalInFlight) {
-    globalInFlight = computeGlobalUsage().finally(() => {
-      globalInFlight = null;
+    const startVersion = cacheVersion;
+    const promise = computeGlobalUsage(startVersion).finally(() => {
+      if (globalInFlight === promise) {
+        globalInFlight = null;
+      }
     });
+    globalInFlight = promise;
   }
 
   return globalInFlight;

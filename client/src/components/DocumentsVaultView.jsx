@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue, useRef } from 'react';
 import { FileText, Image, ExternalLink, Search, FolderLock, ArrowUpRight, X } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -23,9 +23,13 @@ export const DocumentsVaultView = ({
   const deferredSearch = useDeferredValue(search);
   const [openingId, setOpeningId] = useState(null);
 
+  const cachedVaultRef = useRef(cachedVault);
+  cachedVaultRef.current = cachedVault;
+
   useEffect(() => {
-    if (retryCount === 0 && cachedVault && cachedVault.key === refreshKey) {
-      setDocs(cachedVault.docs);
+    const currentCache = cachedVaultRef.current;
+    if (retryCount === 0 && currentCache && currentCache.key === refreshKey) {
+      setDocs(currentCache.docs);
       setLoading(false);
       setLoadError(null);
       return;
@@ -42,6 +46,7 @@ export const DocumentsVaultView = ({
         if (!cancelled && res.success && res.documentos) {
           setDocs(res.documentos);
           if (onCacheVault) onCacheVault({ key: refreshKey, docs: res.documentos });
+          if (retryCount !== 0) setRetryCount(0);
         }
       } catch (err) {
         if (!cancelled && err?.name !== 'AbortError') {
@@ -62,7 +67,7 @@ export const DocumentsVaultView = ({
       cancelled = true;
       controller.abort();
     };
-  }, [refreshKey, retryCount, cachedVault, onCacheVault, showToast]);
+  }, [refreshKey, retryCount, onCacheVault, showToast]);
 
   const filteredDocs = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();

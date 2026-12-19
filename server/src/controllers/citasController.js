@@ -117,8 +117,10 @@ const getCitas = async (req, res, next) => {
     sql += `
       GROUP BY c.id, f.id
       ORDER BY
+        CASE WHEN c.estado IN ('Pendiente', 'Por agendar') THEN 0 ELSE 1 END ASC,
         CASE WHEN c.fecha = '' OR c.fecha IS NULL THEN 1 ELSE 0 END ASC,
-        c.fecha ASC,
+        CASE WHEN c.estado IN ('Pendiente', 'Por agendar') THEN c.fecha END ASC,
+        c.fecha DESC,
         c.hora ASC
     `;
 

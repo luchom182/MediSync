@@ -7,7 +7,7 @@ import { getInitials } from '../utils/formatters';
 import { StorageUsageCard } from './StorageUsageCard';
 import { useModalA11y } from '../hooks/useModalA11y';
 
-export const ProfileModal = ({ isOpen, onClose }) => {
+export const ProfileModal = ({ isOpen, refreshKey = 0, onClose }) => {
   const { user, updateUser } = useAuth();
   const { showToast } = useToast();
   const [nombre, setNombre] = useState('');
@@ -132,7 +132,7 @@ export const ProfileModal = ({ isOpen, onClose }) => {
               {user.nombre}
             </h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
-              <Mail size={13} />
+              <Mail size={13} style={{ flexShrink: 0 }} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</span>
             </div>
           </div>
@@ -220,7 +220,7 @@ export const ProfileModal = ({ isOpen, onClose }) => {
         </form>
 
         <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
-          <StorageUsageCard compact />
+          <StorageUsageCard compact refreshKey={refreshKey} />
         </div>
       </div>
     </div>

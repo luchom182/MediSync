@@ -239,7 +239,14 @@ const googleAuth = async (req, res, next) => {
     }
 
     const token = signUserToken(user);
-    const { token_version, ...safeUser } = user;
+    const safeUser = {
+      id: user.id,
+      nombre: user.nombre,
+      email: user.email,
+      rol: user.rol,
+      avatar_url: user.avatar_url || null,
+      created_at: user.created_at
+    };
 
     res.json({
       success: true,

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
+import { clearClientUsageCache } from '../components/StorageUsageCard';
 
 const AuthContext = createContext();
 
@@ -32,6 +33,7 @@ export const AuthProvider = ({ children }) => {
 
   const clearSession = useCallback(() => {
     localStorage.removeItem('token');
+    clearClientUsageCache();
     setToken(null);
     setUser(null);
   }, []);

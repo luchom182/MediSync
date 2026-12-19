@@ -168,11 +168,25 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
 
             return (
               <div key={doc.id} className={`checklist-item ${doc.completado ? 'completed' : ''}`}>
-                <div
-                  onClick={(e) => handleToggle(doc.id, e)}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', gap: '8px' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={Boolean(doc.completado)}
+                    onClick={(e) => handleToggle(doc.id, e)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      flex: 1,
+                      minWidth: 0,
+                      background: 'none',
+                      border: 'none',
+                      padding: '4px 0',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
                     {doc.completado ? (
                       <CheckSquare size={19} color="var(--status-completed)" style={{ flexShrink: 0 }} />
                     ) : (
@@ -184,7 +198,7 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
                       </span>
                       <span style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>{doc.categoria}</span>
                     </div>
-                  </div>
+                  </button>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                     <button
@@ -192,7 +206,7 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
                       onClick={(e) => triggerFilePicker(doc.id, e)}
                       disabled={isUploading}
                       className="btn-secondary"
-                      style={{ padding: '4px 9px', fontSize: '0.73rem' }}
+                      style={{ padding: '6px 10px', fontSize: '0.73rem', minHeight: '36px' }}
                       title={doc.file_name ? 'Reemplazar archivo' : 'Adjuntar foto o PDF'}
                     >
                       {isUploading ? <Loader2 size={13} className="spin" /> : <Paperclip size={13} />}
@@ -203,8 +217,9 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
                       type="button"
                       onClick={(e) => handleDelete(doc, e)}
                       className="btn-ghost"
-                      style={{ padding: '5px' }}
+                      style={{ minWidth: '36px', minHeight: '36px', padding: '6px' }}
                       title="Eliminar requisito"
+                      aria-label={`Eliminar requisito ${doc.nombre}`}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -259,8 +274,9 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
                       type="button"
                       onClick={(e) => handleRemoveFile(doc, e)}
                       className="btn-ghost"
-                      style={{ padding: '3px' }}
+                      style={{ minWidth: '36px', minHeight: '36px', padding: '6px' }}
                       title="Quitar archivo adjunto"
+                      aria-label={`Quitar archivo adjunto de ${doc.nombre}`}
                     >
                       <X size={14} />
                     </button>
@@ -280,6 +296,7 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
       <form onSubmit={handleAddDocument} className="checklist-add-form">
         <input
           type="text"
+          aria-label="Nombre del nuevo requisito o documento"
           placeholder="Añadir requisito, orden o historia clínica..."
           value={newDocName}
           onChange={(e) => setNewDocName(e.target.value)}
@@ -288,6 +305,7 @@ export const DocumentChecklist = ({ citaId, documentos, onUpdate }) => {
         />
         <div className="checklist-add-controls">
           <select
+            aria-label="Categoría del nuevo requisito"
             value={newDocCategory}
             onChange={(e) => setNewDocCategory(e.target.value)}
             className="input-field"

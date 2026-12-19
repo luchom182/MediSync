@@ -5,11 +5,11 @@ const MONTHS_LONG = [
 ];
 
 export const EDITORIAL_FAMILY_COLORS = [
-  { hex: '#C86D3B', label: 'Terracota' },
+  { hex: '#A95427', label: 'Terracota' },
   { hex: '#3E6389', label: 'Azul pizarra' },
   { hex: '#7B4E73', label: 'Ciruela' },
   { hex: '#2A7B7B', label: 'Petróleo' },
-  { hex: '#B8862D', label: 'Ocre' },
+  { hex: '#916618', label: 'Ocre' },
   { hex: '#5D7052', label: 'Oliva' }
 ];
 

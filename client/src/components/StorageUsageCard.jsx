@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Database, HardDrive, AlertTriangle } from 'lucide-react';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_COLORS = {
   ok: 'var(--brand)',
@@ -10,6 +11,10 @@ const STATUS_COLORS = {
 
 const CLIENT_CACHE_TTL_MS = 60 * 1000;
 let clientUsageCache = null;
+
+export const clearClientUsageCache = () => {
+  clientUsageCache = null;
+};
 
 const UsageBar = ({ label, icon: Icon, usedMB, limitMB, percent, status, detail }) => {
   const barColor = STATUS_COLORS[status] || STATUS_COLORS.ok;
@@ -61,23 +66,26 @@ const UsageBar = ({ label, icon: Icon, usedMB, limitMB, percent, status, detail 
 };
 
 export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
-  const hasFreshCache =
-    clientUsageCache &&
-    clientUsageCache.refreshKey === refreshKey &&
-    clientUsageCache.expiresAt > Date.now();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
 
-  const [usage, setUsage] = useState(() => (hasFreshCache ? clientUsageCache.data : null));
-  const [loading, setLoading] = useState(!hasFreshCache);
+  const isCacheFresh = () =>
+    Boolean(
+      clientUsageCache &&
+      clientUsageCache.userId === userId &&
+      clientUsageCache.refreshKey === refreshKey &&
+      clientUsageCache.expiresAt > Date.now()
+    );
+
+  const [usage, setUsage] = useState(() => (isCacheFresh() ? clientUsageCache.data : null));
+  const [loading, setLoading] = useState(() => !isCacheFresh());
   const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    if (
-      retryCount === 0 &&
-      clientUsageCache &&
-      clientUsageCache.refreshKey === refreshKey &&
-      clientUsageCache.expiresAt > Date.now()
-    ) {
+    if (!userId) return;
+
+    if (retryCount === 0 && isCacheFresh()) {
       setUsage(clientUsageCache.data);
       setLoading(false);
       setLoadError(false);
@@ -94,6 +102,7 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
       .then((res) => {
         if (!cancelled && res.success && res.usage) {
           clientUsageCache = {
+            userId,
             refreshKey,
             data: res.usage,
             expiresAt: Date.now() + CLIENT_CACHE_TTL_MS
@@ -114,7 +123,7 @@ export const StorageUsageCard = ({ refreshKey = 0, compact = false }) => {
       cancelled = true;
       controller.abort();
     };
-  }, [refreshKey, retryCount]);
+  }, [userId, refreshKey, retryCount]);
 
   if (loading && !usage) {
     return (

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -9,20 +9,32 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(', ');
 
+// Pila global de modales abiertos para que solo el modal superior procese Tab/Escape
+const activeModalStack = [];
+let savedBodyOverflow = '';
+
 /**
- * Hook de accesibilidad para modales:
- * - Cierra con Escape
- * - Bloquea el scroll del fondo
- * - Mueve el foco al diálogo al abrir y atrapa Tab/Shift+Tab dentro
+ * Hook de accesibilidad para modales (soporta modales apilados como confirm dialogs):
+ * - Solo el modal superior de la pila procesa Escape y Tab
+ * - Bloquea el scroll del fondo con conteo de referencias
+ * - Usa ref para onClose para no re-enfocar en cada re-render
  * - Restaura el foco al elemento disparador al cerrar
  */
 export const useModalA11y = (isOpen, onClose, dialogRef) => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return;
 
+    const modalToken = Symbol('modal');
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+
+    if (activeModalStack.length === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    activeModalStack.push(modalToken);
 
     const dialogEl = dialogRef?.current;
     if (dialogEl) {
@@ -35,9 +47,14 @@ export const useModalA11y = (isOpen, onClose, dialogRef) => {
     }
 
     const handleKeyDown = (e) => {
+      if (activeModalStack[activeModalStack.length - 1] !== modalToken) {
+        return;
+      }
+
       if (e.key === 'Escape') {
+        e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current?.();
         return;
       }
 
@@ -66,10 +83,14 @@ export const useModalA11y = (isOpen, onClose, dialogRef) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
+      const idx = activeModalStack.lastIndexOf(modalToken);
+      if (idx !== -1) activeModalStack.splice(idx, 1);
+      if (activeModalStack.length === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+      }
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus();
       }
     };
-  }, [isOpen, onClose, dialogRef]);
+  }, [isOpen, dialogRef]);
 };

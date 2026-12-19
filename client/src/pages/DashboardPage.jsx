@@ -359,7 +359,7 @@ export const DashboardPage = () => {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#E5B687' }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#F2CFA8' }}>
                     {nextUpcomingCita.tipo === 'Medicamento' ? 'Próxima entrega' : 'Próxima cita'} {heroUrgency ? `· ${heroUrgency.label}` : ''}
                   </span>
                   <span style={{ fontSize: '0.76rem', fontWeight: 600, padding: '3px 10px', borderRadius: '999px', backgroundColor: 'rgba(247,245,240,0.14)' }}>
@@ -395,7 +395,7 @@ export const DashboardPage = () => {
                     </div>
                   </div>
 
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: '#E5B687' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700, color: '#F2CFA8' }}>
                     <span>Ver requisitos</span>
                     <ArrowRight size={15} />
                   </span>
@@ -741,6 +741,7 @@ export const DashboardPage = () => {
         <Suspense fallback={null}>
           <ProfileModal
             isOpen={isProfileModalOpen}
+            refreshKey={vaultRefreshKey}
             onClose={handleCloseProfile}
           />
         </Suspense>

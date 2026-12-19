@@ -29,6 +29,8 @@ const summarizeDocs = (docs = []) => ({
 export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClose, onUpdate }) => {
   const { showToast, confirm } = useToast();
   const [citaDetail, setCitaDetail] = useState(null);
+  const citaDetailRef = useRef(null);
+  citaDetailRef.current = citaDetail;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -85,38 +87,35 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
 
   const handleDocumentChange = useCallback(
     (change) => {
-      if (!change) return;
+      const current = citaDetailRef.current;
+      if (!change || !current) return;
 
-      setCitaDetail((prev) => {
-        if (!prev) return prev;
-        const prevDocs = prev.documentos || [];
-        let nextDocs = prevDocs;
+      const prevDocs = current.documentos || [];
+      let nextDocs = prevDocs;
 
-        if (change.type === 'added' && change.documento) {
-          nextDocs = [...prevDocs, change.documento];
-        } else if (
-          (change.type === 'updated' || change.type === 'file_uploaded' || change.type === 'file_removed') &&
-          change.documento
-        ) {
-          nextDocs = prevDocs.map((d) => (d.id === change.documento.id ? change.documento : d));
-        } else if (change.type === 'deleted') {
-          nextDocs = prevDocs.filter((d) => d.id !== change.docId);
-        }
+      if (change.type === 'added' && change.documento) {
+        nextDocs = [...prevDocs, change.documento];
+      } else if (
+        (change.type === 'updated' || change.type === 'file_uploaded' || change.type === 'file_removed') &&
+        change.documento
+      ) {
+        nextDocs = prevDocs.map((d) => (d.id === change.documento.id ? change.documento : d));
+      } else if (change.type === 'deleted') {
+        nextDocs = prevDocs.filter((d) => d.id !== change.docId);
+      }
 
-        const counts = summarizeDocs(nextDocs);
-        const vaultChanged =
-          change.type === 'file_uploaded' ||
-          change.type === 'file_removed' ||
-          (change.type === 'deleted' && change.hadFile);
+      const counts = summarizeDocs(nextDocs);
+      const vaultChanged =
+        change.type === 'file_uploaded' ||
+        change.type === 'file_removed' ||
+        (change.type === 'deleted' && change.hadFile);
 
-        onUpdate({
-          type: 'cita_docs_updated',
-          citaId: prev.id,
-          counts,
-          vaultChanged
-        });
-
-        return { ...prev, documentos: nextDocs };
+      setCitaDetail((prev) => (prev ? { ...prev, documentos: nextDocs } : prev));
+      onUpdate({
+        type: 'cita_docs_updated',
+        citaId: current.id,
+        counts,
+        vaultChanged
       });
     },
     [onUpdate]
@@ -240,8 +239,8 @@ export const AppointmentDetailModal = ({ citaId, isOpen, familiares = [], onClos
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0, flex: 1 }}>
             <span
               className="pill pill-tipo"
               style={!isEditing && isDetailMedicamento ? { backgroundColor: 'var(--accent-warm-soft)', color: 'var(--accent-warm-ink)' } : undefined}

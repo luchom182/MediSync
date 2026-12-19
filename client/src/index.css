@@ -776,7 +776,7 @@ textarea {
   border-color: var(--border);
 }
 .cal-cell.is-outside {
-  opacity: 0.35;
+  opacity: 0.5;
 }
 .cal-cell.is-today {
   border-color: var(--accent-warm);
@@ -903,8 +903,10 @@ textarea {
   color: #ffffff;
 }
 
-.cal-cell.is-outside {
-  opacity: 0.5;
+[data-theme='dark'] .waking-banner {
+  background-color: #232a27;
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
 }
 
 /* Banner amable cuando Render está despertando */

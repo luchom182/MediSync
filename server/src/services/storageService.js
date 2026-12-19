@@ -68,7 +68,9 @@ const hasValidMagicBytes = (buffer, mimeType) => {
 const sanitizeFileName = (originalName, mimeType) => {
   const ext = MIME_EXTENSIONS[mimeType] || path.extname(originalName || '').toLowerCase() || '';
   const base = path.basename(originalName || 'documento', path.extname(originalName || ''))
-    .replace(/[^a-zA-Z0-9._-\s]/g, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^a-zA-Z0-9._\- ]/g, '')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80) || 'documento';
   return `${base}${ext}`;
@@ -135,28 +137,38 @@ const uploadMedicalFile = async ({ userId, citaId, docId, filePath, buffer, orig
   const safeDisplayName = sanitizeFileName(originalName, mimeType);
 
   if (useSupabaseStorage) {
-    const payload = filePath ? fs.createReadStream(filePath) : buffer;
-    const { error } = await supabaseAdmin.storage
-      .from(BUCKET_NAME)
-      .upload(objectKey, payload, {
-        contentType: mimeType,
-        upsert: false,
-        duplex: 'half'
-      });
-
-    if (error) {
-      console.error('[SUPABASE STORAGE UPLOAD ERROR]:', error.message);
-      const err = new Error('No se pudo subir el archivo a Supabase Storage.');
-      err.statusCode = 502;
-      throw err;
+    const stream = filePath ? fs.createReadStream(filePath) : null;
+    if (stream) {
+      stream.on('error', () => {});
     }
+    try {
+      const payload = stream || buffer;
+      const { error } = await supabaseAdmin.storage
+        .from(BUCKET_NAME)
+        .upload(objectKey, payload, {
+          contentType: mimeType,
+          upsert: false,
+          duplex: 'half'
+        });
 
-    return {
-      file_path: objectKey,
-      file_name: safeDisplayName,
-      file_mime: mimeType,
-      file_size: fileSize
-    };
+      if (error) {
+        console.error('[SUPABASE STORAGE UPLOAD ERROR]:', error.message);
+        const err = new Error('No se pudo subir el archivo a Supabase Storage.');
+        err.statusCode = 502;
+        throw err;
+      }
+
+      return {
+        file_path: objectKey,
+        file_name: safeDisplayName,
+        file_mime: mimeType,
+        file_size: fileSize
+      };
+    } finally {
+      if (stream && !stream.destroyed) {
+        stream.destroy();
+      }
+    }
   }
 
   // Respaldo privado local en desarrollo/pruebas

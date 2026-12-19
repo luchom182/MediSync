@@ -145,9 +145,9 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
         )}
 
         <div style={{ marginBottom: '18px' }}>
-          <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: '10px' }}>
+          <h3 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-secondary)', marginBottom: '10px' }}>
             Integrantes registrados ({familiares.length})
-          </h4>
+          </h3>
 
           {familiares.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -165,15 +165,15 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
                     borderRadius: 'var(--radius-sm)'
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{fam.nombre}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--ink-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fam.nombre}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
                       <span className="pill pill-tipo">{fam.parentesco}</span>
                       {fam.documento_identidad && <span className="tabular-nums">Doc. {fam.documento_identidad}</span>}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
                     <button
                       type="button"
                       onClick={() => handleStartEdit(fam)}
@@ -207,10 +207,10 @@ export const FamilyManagerModal = ({ isOpen, familiares = [], onClose, onUpdate 
 
         <form onSubmit={handleSubmit} style={{ backgroundColor: 'var(--bg-canvas)', padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h4 style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h3 style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               {editingId ? <Pencil size={14} color="var(--brand)" /> : <UserPlus size={15} color="var(--brand)" />}
               <span>{editingId ? 'Editar familiar' : 'Agregar nuevo familiar'}</span>
-            </h4>
+            </h3>
             {editingId && (
               <button type="button" onClick={handleCancelEdit} className="btn-ghost" style={{ padding: '2px 6px', fontSize: '0.76rem' }}>
                 Cancelar

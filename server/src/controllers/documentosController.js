@@ -369,20 +369,9 @@ const deleteDocumentoFile = async (req, res, next) => {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    const doc = req.ownedDoc || (await findOwnedDocument(docId, userId));
+    const doc = await findOwnedDocument(docId, userId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
-    }
-
-    // Proteger cuota gratuita antes de subir a Storage
-    if (process.env.NODE_ENV !== 'test') {
-      const usage = await getStorageUsage(userId);
-      if (usage.storage.percent >= STORAGE_HARD_QUOTA_PCT) {
-        return res.status(507).json({
-          success: false,
-          error: 'El almacenamiento gratuito alcanzó el límite de seguridad (95%). Elimina archivos antiguos antes de subir nuevos.'
-        });
-      }
     }
 
     if (doc.file_path) {
@@ -417,20 +406,9 @@ const deleteDocumento = async (req, res, next) => {
     const userId = req.user.id;
     const docId = req.params.id;
 
-    const doc = req.ownedDoc || (await findOwnedDocument(docId, userId));
+    const doc = await findOwnedDocument(docId, userId);
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Documento no encontrado.' });
-    }
-
-    // Proteger cuota gratuita antes de subir a Storage
-    if (process.env.NODE_ENV !== 'test') {
-      const usage = await getStorageUsage(userId);
-      if (usage.storage.percent >= STORAGE_HARD_QUOTA_PCT) {
-        return res.status(507).json({
-          success: false,
-          error: 'El almacenamiento gratuito alcanzó el límite de seguridad (95%). Elimina archivos antiguos antes de subir nuevos.'
-        });
-      }
     }
 
     if (doc.file_path) {

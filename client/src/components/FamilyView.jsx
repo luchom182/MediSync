@@ -95,7 +95,7 @@ export const FamilyView = ({
         {/* Tarjetas de Familiares */}
         {familiares.map((fam) => {
           const stats = getStatsFor(fam.id);
-          const color = fam.color_tag || '#C86D3B';
+          const color = fam.color_tag || '#A95427';
           return (
             <div
               key={fam.id}
@@ -118,7 +118,7 @@ export const FamilyView = ({
                   {getInitials(fam.nombre, 'F')}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{fam.nombre}</h3>
+                  <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{fam.nombre}</h2>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', flexWrap: 'wrap' }}>
                     <span className="pill pill-tipo">{fam.parentesco}</span>
                     {fam.documento_identidad && (

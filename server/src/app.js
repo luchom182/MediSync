@@ -74,7 +74,7 @@ const jsonGzipCompression = (req, res, next) => {
       }
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Content-Encoding', 'gzip');
-      res.setHeader('Vary', 'Accept-Encoding');
+      res.vary('Accept-Encoding');
       res.setHeader('Content-Length', String(compressed.length));
       res.end(compressed);
     });

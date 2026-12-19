@@ -17,11 +17,12 @@ const noStoreHeader = (req, res, next) => {
   next();
 };
 
-// Limitador ligero en memoria para endpoints sensibles con tope máximo de entradas
+// Limitador ligero en memoria para endpoints sensibles con clave normalizada (anti-bypass)
 const createRateLimiter = ({
   windowMs = 15 * 60 * 1000,
   max = 30,
   maxEntries = 5000,
+  keyPrefix = 'rl',
   message
 } = {}) => {
   const hits = new Map();
@@ -40,8 +41,11 @@ const createRateLimiter = ({
   return (req, res, next) => {
     if (process.env.NODE_ENV === 'test') return next();
 
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-    const key = `${ip}:${req.path}`;
+    const actor = req.user?.id ? `u:${req.user.id}` : `ip:${req.ip || req.socket?.remoteAddress || 'unknown'}`;
+    const routePattern = req.route?.path
+      ? `${req.baseUrl}${req.route.path}`
+      : `${req.baseUrl}${req.path}`.toLowerCase().replace(/\/+$/, '');
+    const key = `${keyPrefix}:${actor}:${req.method}:${routePattern}`;
     const now = Date.now();
     const current = hits.get(key);
 
@@ -50,9 +54,12 @@ const createRateLimiter = ({
         for (const [k, entry] of hits.entries()) {
           if (entry.resetAt <= now) hits.delete(k);
         }
+        // Si sigue lleno solo con entradas activas, fallar cerrado (429) en lugar de evictar contadores activos
         if (hits.size >= maxEntries) {
-          const oldestKey = hits.keys().next().value;
-          if (oldestKey !== undefined) hits.delete(oldestKey);
+          return res.status(429).json({
+            success: false,
+            error: message || 'Demasiados intentos en el servidor. Intenta nuevamente en unos minutos.'
+          });
         }
       }
       hits.set(key, { count: 1, resetAt: now + windowMs });

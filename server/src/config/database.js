@@ -53,6 +53,9 @@ if (usePostgres) {
     } else if (process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true') {
       sslConfig = { rejectUnauthorized: true };
     } else {
+      if (process.env.NODE_ENV === 'production') {
+        console.warn('[DB TLS WARNING]: PG_SSL_CA no está configurada; usando SSL sin verificación estricta de CA para compatibilidad con pooler.');
+      }
       sslConfig = { rejectUnauthorized: false };
     }
   }

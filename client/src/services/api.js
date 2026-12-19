@@ -27,7 +27,11 @@ const fetchWithMonitor = async (url, options = {}) => {
   }, 4000);
 
   const timeoutController = new AbortController();
-  const timeoutId = setTimeout(() => timeoutController.abort(), REQUEST_TIMEOUT_MS);
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    timeoutController.abort();
+  }, REQUEST_TIMEOUT_MS);
 
   const externalSignal = options.signal;
   const onExternalAbort = () => timeoutController.abort();
@@ -41,6 +45,13 @@ const fetchWithMonitor = async (url, options = {}) => {
 
   try {
     return await fetch(url, { ...options, signal: timeoutController.signal });
+  } catch (err) {
+    if (timedOut && !externalSignal?.aborted) {
+      const timeoutErr = new Error('El servidor está tardando en responder. Intenta nuevamente en unos segundos.');
+      timeoutErr.name = 'TimeoutError';
+      throw timeoutErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
     clearTimeout(timeoutId);

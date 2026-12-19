@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, Info, X, AlertTriangle, Loader2 } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 const ToastContext = createContext();
 
@@ -9,6 +10,7 @@ const ToastOverlays = ({ controllerRef }) => {
   const [confirmState, setConfirmState] = useState(null);
   const [isServerWaking, setIsServerWaking] = useState(false);
   const confirmResolverRef = useRef(null);
+  const confirmDialogRef = useRef(null);
 
   useEffect(() => {
     const handleWaking = (e) => {
@@ -41,13 +43,15 @@ const ToastOverlays = ({ controllerRef }) => {
 
   controllerRef.current = { showToast, confirm };
 
-  const handleConfirmChoice = (accepted) => {
+  const handleConfirmChoice = useCallback((accepted) => {
     if (confirmResolverRef.current) {
       confirmResolverRef.current(accepted);
       confirmResolverRef.current = null;
     }
     setConfirmState(null);
-  };
+  }, []);
+
+  useModalA11y(Boolean(confirmState), () => handleConfirmChoice(false), confirmDialogRef);
 
   return (
     <>
@@ -82,7 +86,17 @@ const ToastOverlays = ({ controllerRef }) => {
       {/* Modal de Confirmación Editorial */}
       {confirmState && (
         <div className="modal-overlay" style={{ zIndex: 2000 }} onClick={() => handleConfirmChoice(false)}>
-          <div className="modal-content" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={confirmDialogRef}
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-modal-title"
+            aria-describedby="confirm-modal-desc"
+            className="modal-content"
+            style={{ maxWidth: '400px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
               <div style={{
                 width: '38px',
@@ -96,12 +110,12 @@ const ToastOverlays = ({ controllerRef }) => {
               }}>
                 <AlertTriangle size={19} color={confirmState.danger ? 'var(--status-cancelled)' : 'var(--brand)'} />
               </div>
-              <h3 className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+              <h3 id="confirm-modal-title" className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
                 {confirmState.title}
               </h3>
             </div>
 
-            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: 1.55 }}>
+            <p id="confirm-modal-desc" style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: 1.55 }}>
               {confirmState.message}
             </p>
 

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'medisync-shell-v3';
-const ASSETS_CACHE_NAME = 'medisync-assets-v3';
+const CACHE_NAME = 'medisync-shell-v4';
+const ASSETS_CACHE_NAME = 'medisync-assets-v4';
 const VALID_CACHES = [CACHE_NAME, ASSETS_CACHE_NAME];
 const MAX_ASSET_ENTRIES = 40;
 const MAX_SHELL_ENTRIES = 30;
@@ -46,7 +46,9 @@ self.addEventListener('fetch', (event) => {
         try {
           const response = await fetch(request);
           if (response && response.ok && response.type === 'basic') {
-            cache.put(request, response.clone()).then(() => trimCache(ASSETS_CACHE_NAME, MAX_ASSET_ENTRIES)).catch(() => {});
+            event.waitUntil(
+              cache.put(request, response.clone()).then(() => trimCache(ASSETS_CACHE_NAME, MAX_ASSET_ENTRIES)).catch(() => {})
+            );
           }
           return response;
         } catch {
@@ -57,18 +59,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First con actualización de caché para navegación /
+  // Network-First con actualización de caché SPA bajo '/' para navegación
   if (request.mode === 'navigate' || url.pathname === '/') {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES)).catch(() => {})
+            );
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+        .catch(() => caches.match('/'))
     );
     return;
   }
@@ -80,7 +84,10 @@ self.addEventListener('fetch', (event) => {
       const networkPromise = fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
-            cache.put(request, response.clone()).then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES)).catch(() => {});
+            const copy = response.clone();
+            event.waitUntil(
+              cache.put(request, copy).then(() => trimCache(CACHE_NAME, MAX_SHELL_ENTRIES)).catch(() => {})
+            );
           }
           return response;
         })

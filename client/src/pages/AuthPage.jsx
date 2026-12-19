@@ -185,12 +185,12 @@ export const AuthPage = () => {
         </div>
 
         <div style={{ maxWidth: '440px', margin: '48px 0' }}>
-          <p style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#E5B687', marginBottom: '14px' }}>
+          <p style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#F2CFA8', marginBottom: '14px' }}>
             Agenda Clínica Familiar
           </p>
-          <h1 className="font-serif" style={{ fontSize: '2.55rem', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-0.025em', marginBottom: '18px' }}>
+          <h2 className="font-serif" style={{ fontSize: '2.55rem', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-0.025em', marginBottom: '18px' }}>
             La salud de tu familia, en calma y siempre a mano.
-          </h1>
+          </h2>
           <p style={{ fontSize: '0.96rem', lineHeight: 1.65, color: 'rgba(247, 245, 240, 0.82)', marginBottom: '34px' }}>
             Centraliza consultas, exámenes, controles por agendar y órdenes médicas de tus seres queridos sin perder un solo documento antes de llegar al consultorio.
           </p>
@@ -242,7 +242,6 @@ export const AuthPage = () => {
             className="btn-secondary"
             style={{ padding: '6px 12px', fontSize: '0.78rem' }}
             title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            aria-label="Cambiar tema"
           >
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
@@ -254,9 +253,9 @@ export const AuthPage = () => {
             <div style={{ display: 'inline-flex', marginBottom: '12px' }}>
               <BrandLogo size={42} showWordmark={false} />
             </div>
-            <h2 className="font-serif" style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--ink-primary)', letterSpacing: '-0.02em' }}>
+            <h1 className="font-serif" style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--ink-primary)', letterSpacing: '-0.02em' }}>
               {isLogin ? 'Bienvenido a MediSync' : 'Crea tu cuenta familiar'}
-            </h2>
+            </h1>
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginTop: '4px' }}>
               {isLogin ? 'Accede a tus citas, exámenes y documentos clínicos.' : 'Empieza a organizar tus citas médicas en segundos.'}
             </p>
