@@ -17,6 +17,8 @@ const { storageMode } = require('./services/storageService');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Confiar en el proxy inverso de Render para que req.ip sea la IP real del cliente
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 // CORS restringido por lista blanca en CORS_ORIGIN
@@ -67,15 +69,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Rate limiter para proteger login/registro contra fuerza bruta
-const authLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  message: 'Demasiados intentos de autenticación. Intenta de nuevo en unos minutos.'
-});
-
-// Rutas de la API REST
-app.use('/api/auth', authLimiter, authRoutes);
+// Rutas de la API REST (el rate limiter de auth se aplica por ruta en authRoutes.js)
+app.use('/api/auth', authRoutes);
 app.use('/api/citas', citasRoutes);
 app.use('/api/documentos', documentosRoutes);
 app.use('/api/users', usersRoutes);

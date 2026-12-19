@@ -1,6 +1,7 @@
 const { query, get, run } = require('../config/database');
-const { generateGoogleCalendarUrl, syncToGoogleCalendarAPI } = require('../services/calendarService');
+const { generateGoogleCalendarUrl } = require('../services/calendarService');
 const { deleteMedicalFile } = require('../services/storageService');
+const { checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^\d{2}:\d{2}(:\d{2})?$/;
@@ -162,6 +163,7 @@ const createCita = async (req, res, next) => {
     const cleanLugar = typeof lugar === 'string' ? lugar.trim() : '';
     const cleanFecha = typeof fecha === 'string' ? fecha.trim() : '';
     const cleanHora = typeof hora === 'string' ? hora.trim() : '';
+    const cleanNotas = notas ? String(notas).trim() : '';
 
     if (!cleanTitulo || !cleanEspecialidad) {
       return res.status(400).json({
@@ -169,6 +171,15 @@ const createCita = async (req, res, next) => {
         error: 'El título y la especialidad son obligatorios.'
       });
     }
+
+    const lengthErr = checkMaxLength([
+      ['titulo', cleanTitulo, 200],
+      ['especialidad', cleanEspecialidad, 100],
+      ['doctor', cleanDoctor, 150],
+      ['lugar', cleanLugar, 250],
+      ['notas', cleanNotas, 2000]
+    ]);
+    if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
 
     // Si NO está en 'Por agendar', exigir fecha, hora y lugar
     if (cleanEstado !== 'Por agendar') {
@@ -200,24 +211,6 @@ const createCita = async (req, res, next) => {
       validFamiliar = fam;
     }
 
-    let google_calendar_event_id = null;
-    if (googleAccessToken && cleanFecha && cleanHora) {
-      google_calendar_event_id = await syncToGoogleCalendarAPI(
-        {
-          titulo: cleanTitulo,
-          especialidad: cleanEspecialidad,
-          doctor: cleanDoctor || 'Especialista asignado',
-          fecha: cleanFecha,
-          hora: cleanHora,
-          lugar: cleanLugar,
-          notas: notas || '',
-          familiar_nombre: validFamiliar?.nombre,
-          familiar_parentesco: validFamiliar?.parentesco
-        },
-        googleAccessToken
-      );
-    }
-
     const result = await run(
       `INSERT INTO citas (user_id, familiar_id, tipo, titulo, especialidad, doctor, fecha, hora, lugar, estado, notas, google_calendar_event_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -232,8 +225,8 @@ const createCita = async (req, res, next) => {
         cleanHora,
         cleanLugar,
         cleanEstado,
-        notas ? String(notas).trim() : '',
-        google_calendar_event_id
+        cleanNotas,
+        null
       ]
     );
 
@@ -337,6 +330,15 @@ const updateCita = async (req, res, next) => {
         error: 'El título y la especialidad no pueden quedar vacíos.'
       });
     }
+
+    const updateLengthErr = checkMaxLength([
+      ['titulo', nextTitulo, 200],
+      ['especialidad', nextEspecialidad, 100],
+      ['doctor', nextDoctor, 150],
+      ['lugar', nextLugar, 250],
+      ['notas', nextNotas, 2000]
+    ]);
+    if (updateLengthErr) return res.status(400).json({ success: false, error: updateLengthErr });
 
     if (newEstado !== 'Por agendar' && (!nextFecha || !nextHora || !nextLugar)) {
       return res.status(400).json({

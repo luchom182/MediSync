@@ -13,6 +13,14 @@ export const EDITORIAL_FAMILY_COLORS = [
   { hex: '#5D7052', label: 'Oliva' }
 ];
 
+export const getLocalTodayYmd = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export const parseLocalDate = (fecha) => {
   if (!fecha) return null;
   const parts = String(fecha).split('-').map(Number);

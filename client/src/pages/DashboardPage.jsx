@@ -10,7 +10,7 @@ import { AppointmentDetailModal } from '../components/AppointmentDetailModal';
 import { FamilyManagerModal } from '../components/FamilyManagerModal';
 import { ProfileModal } from '../components/ProfileModal';
 import { api } from '../services/api';
-import { formatDateParts, formatHourShort, getAppointmentUrgency } from '../utils/dateUtils';
+import { formatDateParts, formatHourShort, getAppointmentUrgency, getLocalTodayYmd } from '../utils/dateUtils';
 import { Search, Calendar, Plus, ArrowRight, MapPin, Stethoscope } from 'lucide-react';
 
 export const DashboardPage = () => {
@@ -31,6 +31,7 @@ export const DashboardPage = () => {
   const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [selectedCitaId, setSelectedCitaId] = useState(null);
+  const [vaultRefreshKey, setVaultRefreshKey] = useState(0);
 
   const fetchFamiliares = async () => {
     try {
@@ -96,9 +97,9 @@ export const DashboardPage = () => {
     return { pendientes, porAgendar, completadas, adjuntos };
   }, [patientScopedCitas]);
 
-  // Próxima cita destacada (Hero Card)
+  // Próxima cita destacada (Hero Card usando fecha local, sin desfase UTC tras las 7pm)
   const nextUpcomingCita = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalTodayYmd();
     return patientScopedCitas.find((c) => c.estado === 'Pendiente' && c.fecha && c.fecha >= todayStr) || null;
   }, [patientScopedCitas]);
 
@@ -432,6 +433,7 @@ export const DashboardPage = () => {
         {activeTab === 'documentos' && (
           <DocumentsVaultView
             familiares={familiares}
+            refreshKey={vaultRefreshKey}
             onOpenCita={(id) => setSelectedCitaId(id)}
           />
         )}
@@ -442,7 +444,7 @@ export const DashboardPage = () => {
         isOpen={isCreateModalOpen}
         initialDate={createInitialDate}
         onClose={() => { setIsCreateModalOpen(false); setCreateInitialDate(''); }}
-        onSuccess={() => { fetchCitas(); fetchFamiliares(); }}
+        onSuccess={() => { fetchCitas(); fetchFamiliares(); setVaultRefreshKey((k) => k + 1); }}
         onOpenFamilyManager={() => setIsFamilyModalOpen(true)}
       />
 
@@ -450,7 +452,7 @@ export const DashboardPage = () => {
         citaId={selectedCitaId}
         isOpen={!!selectedCitaId}
         onClose={() => setSelectedCitaId(null)}
-        onUpdate={fetchCitas}
+        onUpdate={() => { fetchCitas(); setVaultRefreshKey((k) => k + 1); }}
       />
 
       <FamilyManagerModal

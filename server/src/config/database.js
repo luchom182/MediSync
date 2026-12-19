@@ -70,12 +70,14 @@ if (usePostgres) {
         rol TEXT NOT NULL DEFAULT 'paciente',
         google_id TEXT,
         avatar_url TEXT,
+        token_version INTEGER NOT NULL DEFAULT 1,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
 
     db.run('ALTER TABLE users ADD COLUMN google_id TEXT;', () => {});
     db.run('ALTER TABLE users ADD COLUMN avatar_url TEXT;', () => {});
+    db.run('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1;', () => {});
 
     db.run(`
       CREATE TABLE IF NOT EXISTS familiares (

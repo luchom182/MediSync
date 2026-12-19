@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save } from 'lucide-react';
+import { X, Calendar, Clock, MapPin, Stethoscope, Trash2, CalendarPlus, Pencil, Save, Share2 } from 'lucide-react';
 import { DocumentChecklist } from './DocumentChecklist';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -154,6 +154,30 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
     if (citaDetail?.google_calendar_url) {
       window.open(citaDetail.google_calendar_url, '_blank', 'noopener,noreferrer');
     }
+  };
+
+  const handleShareWhatsApp = () => {
+    if (!citaDetail) return;
+    const paciente = citaDetail.familiar_nombre
+      ? `${citaDetail.familiar_nombre} (${citaDetail.familiar_parentesco})`
+      : 'Titular';
+    const pendientes = (citaDetail.documentos || [])
+      .filter((d) => !d.completado)
+      .map((d) => `• ${d.nombre}`);
+
+    const lines = [
+      `*MediSync — ${citaDetail.tipo || 'Cita'}*`,
+      `Paciente: ${paciente}`,
+      `Motivo: ${citaDetail.titulo} (${citaDetail.especialidad})`,
+      `Fecha: ${dateParts ? dateParts.full : 'Por definir'}${citaDetail.hora ? ` · ${formatHourShort(citaDetail.hora)}` : ''}`,
+      citaDetail.doctor ? `Especialista: ${citaDetail.doctor}` : null,
+      citaDetail.lugar ? `Lugar: ${citaDetail.lugar}` : null,
+      citaDetail.notas ? `Notas: ${citaDetail.notas}` : null,
+      pendientes.length > 0 ? `\nRequisitos pendientes:\n${pendientes.join('\n')}` : '\nTodos los requisitos están listos.'
+    ].filter(Boolean);
+
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   const dateParts = formatDateParts(citaDetail?.fecha);
@@ -426,18 +450,29 @@ export const AppointmentDetailModal = ({ citaId, isOpen, onClose, onUpdate }) =>
               )}
             </div>
 
-            {/* Google Calendar */}
-            {citaDetail.google_calendar_url && (
+            {/* Acciones rápidas: Google Calendar + Compartir por WhatsApp */}
+            <div className="form-row-2" style={{ marginBottom: '16px' }}>
+              {citaDetail.google_calendar_url && (
+                <button
+                  type="button"
+                  onClick={handleOpenGoogleCalendar}
+                  className="btn-secondary"
+                  style={{ width: '100%', borderColor: 'var(--brand)', color: 'var(--brand-ink)', backgroundColor: 'var(--brand-soft)' }}
+                >
+                  <CalendarPlus size={16} />
+                  <span>Google Calendar</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleOpenGoogleCalendar}
+                onClick={handleShareWhatsApp}
                 className="btn-secondary"
-                style={{ width: '100%', marginBottom: '16px', borderColor: 'var(--brand)', color: 'var(--brand-ink)', backgroundColor: 'var(--brand-soft)' }}
+                style={{ width: '100%' }}
               >
-                <CalendarPlus size={17} />
-                <span>Guardar recordatorio en Google Calendar</span>
+                <Share2 size={15} />
+                <span>Enviar por WhatsApp</span>
               </button>
-            )}
+            </div>
 
             {/* Checklist y Adjuntos */}
             <DocumentChecklist

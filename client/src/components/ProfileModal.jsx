@@ -48,8 +48,8 @@ export const ProfileModal = ({ isOpen, onClose }) => {
 
       const res = await api.put('/users/profile', payload);
       if (res.success && res.user) {
-        updateUser(res.user);
-        showToast('Perfil actualizado correctamente.', 'success');
+        updateUser(res.user, res.token || null);
+        showToast(res.message || 'Perfil actualizado correctamente.', 'success');
         setPassword('');
         onClose();
       }

@@ -1,4 +1,5 @@
 const { query, get, run } = require('../config/database');
+const { checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const DEFAULT_COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6'];
@@ -37,6 +38,13 @@ const createFamiliar = async (req, res, next) => {
         error: 'El nombre y el parentesco (Madre, Cónyuge, Hijo/a, etc.) son obligatorios.'
       });
     }
+
+    const lengthErr = checkMaxLength([
+      ['nombre', nombre, 150],
+      ['parentesco', parentesco, 60],
+      ['documento_identidad', documento_identidad, 50]
+    ]);
+    if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
 
     const chosenColor = (typeof color_tag === 'string' && HEX_COLOR_REGEX.test(color_tag))
       ? color_tag
@@ -83,6 +91,13 @@ const updateFamiliar = async (req, res, next) => {
         error: 'El nombre y el parentesco no pueden quedar vacíos.'
       });
     }
+
+    const updateLengthErr = checkMaxLength([
+      ['nombre', nextNombre, 150],
+      ['parentesco', nextParentesco, 60],
+      ['documento_identidad', nextDocumento, 50]
+    ]);
+    if (updateLengthErr) return res.status(400).json({ success: false, error: updateLengthErr });
 
     await run(
       `UPDATE familiares SET

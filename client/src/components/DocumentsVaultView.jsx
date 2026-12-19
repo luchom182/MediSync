@@ -10,7 +10,7 @@ const formatFileSize = (bytes) => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export const DocumentsVaultView = ({ familiares, onOpenCita }) => {
+export const DocumentsVaultView = ({ familiares, refreshKey = 0, onOpenCita }) => {
   const { showToast } = useToast();
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,7 @@ export const DocumentsVaultView = ({ familiares, onOpenCita }) => {
 
   useEffect(() => {
     fetchVault();
-  }, [patientFilter]);
+  }, [patientFilter, refreshKey]);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();

@@ -1,95 +1,80 @@
-# 🏥 MediSync - Plataforma de Gestión de Citas Médicas & Checklist Documental
+# MediSync — Agenda Clínica Familiar
 
-Plataforma web sincronizada para la gestión de citas médicas y listas de chequeo de documentos, construida con arquitectura **Mobile-First** optimizada para ser portada directamente a **React Native (APK)**.
+Plataforma web y PWA **Mobile-First** para organizar citas médicas, exámenes, controles **por agendar**, listas de requisitos y archivos clínicos privados (órdenes, historias clínicas y resultados en PDF/foto) para toda una familia desde una sola cuenta.
 
----
-
-## 🏛️ Arquitectura y Roles de Agentes Especializados
-
-Proyecto desarrollado bajo el **Sistema Orchestrator Multiagente Anti-Gravity 2.0**:
-
-1. **[Architect-Agent]**: Diseñó la arquitectura de carpetas, esquemas SQL en SQLite y especificación del Contrato REST API.
-2. **[Graphify-Agent]**: Mapeó las dependencias AST y generó la memoria persistente del mapa en [`graphify-out/GRAPH_REPORT.md`](file:///c:/Users/Usuario/Desktop/APP_CITAS/graphify-out/GRAPH_REPORT.md).
-3. **[Backend-Agent]**: Construyó el servidor Node.js + Express en `/server` con SQLite, JWT auth y endpoints CRUD para `/api/users`, `/api/citas` y `/api/documentos`.
-4. **[Frontend-Agent]**: Desarrolló la aplicación React Mobile-First en `/client` con Auth, Dashboard, Checklist interactivo y modal de creador.
-5. **[QA-Security-Agent]**: Auditó la seguridad de endpoints, estandarización de respuestas de error, resiliencia ante errores de red y creó la suite de verificación automatizada (`server/test-api.js`).
+- **Producción (Frontend — Vercel):** https://medisync-luis-carvajal.vercel.app
+- **API Backend (Render):** https://medisync-api-5c56.onrender.com/api/health
+- **Base de datos y archivos privados:** Supabase PostgreSQL + Supabase Storage (`documentos-medicos`)
 
 ---
 
-## 📁 Estructura del Proyecto
+## Características Principales
+
+- **Gestión de Núcleo Familiar:** Registra y administra integrantes (madre, padre, pareja, hijos) con etiquetas de color personalizadas y filtros por paciente.
+- **4 Vistas Integradas (Sidebar en escritorio / Barra inferior en móvil):**
+  - **Agenda:** Tarjeta destacada de próxima cita, pases de consulta, filtros por paciente/estado/tipo (`Consulta`, `Examen`, `Control`, `Procedimiento`) y soporte para citas **`Por agendar`** sin fecha confirmada.
+  - **Calendario:** Vista mensual interactiva con marcadores por familiar y creación directa por fecha.
+  - **Familia:** Tarjetas de cada integrante con resumen de citas activas e historial.
+  - **Bóveda de Documentos:** Acceso centralizado a todos los PDFs y fotos adjuntos con enlaces firmados temporales (60 s).
+- **Integraciones prácticas:** Recordatorios en **Google Calendar** (con hora local exacta y nombre del familiar) y botón **Enviar por WhatsApp** con resumen de cita y requisitos pendientes.
+- **Autenticación y Seguridad:**
+  - Google OAuth 2.0 verificado (`verifyIdToken`) + registro/login tradicional con `bcryptjs`.
+  - Revocación real de sesiones JWT mediante `token_version` al cambiar contraseña o vincular Google.
+  - Protección IDOR por propietario en citas, familiares y archivos, validación por *magic bytes* en PDF/JPG/PNG/WEBP, RLS habilitado en todas las tablas de Supabase, CORS restringido, cabeceras de seguridad y rate limiting con `trust proxy`.
+- **PWA Instalable:** Íconos PNG (`180×180`, `192×192`, `512×512`), `manifest.json`, Service Worker y modo claro/oscuro editorial.
+
+---
+
+## Estructura del Proyecto
 
 ```text
 APP_CITAS/
-├── graphify-out/              # Grafo de conocimiento y dependencias AST (Graphify)
-│   ├── graph.json
-│   └── GRAPH_REPORT.md
-├── server/                    # Backend Node.js + Express + SQLite
+├── client/                    # Frontend React + Vite + PWA (desplegado en Vercel)
+│   ├── public/                # manifest.json, sw.js, favicon.svg e íconos PNG
 │   ├── src/
-│   │   ├── config/            # Base de datos SQLite y helpers asíncronos
-│   │   ├── controllers/       # Auth, Citas, Documentos, Usuarios
-│   │   ├── middlewares/       # JWT Auth & Error Handler
-│   │   ├── routes/            # Definición de rutas Express
-│   │   └── app.js             # Entrada del servidor (Puerto 5000)
-│   ├── test-api.js            # Script de pruebas automatizadas QA
-│   └── package.json
-├── client/                    # Frontend React + Vite Mobile-First
-│   ├── src/
-│   │   ├── components/        # Navbar, AppointmentCard, DocumentChecklist, Modals
-│   │   ├── context/           # AuthContext (Estado global de sesión)
+│   │   ├── components/        # Navbar, AppointmentCard, CalendarView, FamilyView, DocumentsVaultView, Modals
+│   │   ├── context/           # AuthContext, ThemeContext, ToastContext
 │   │   ├── pages/             # AuthPage, DashboardPage
-│   │   ├── services/          # Cliente API HTTP
-│   │   ├── index.css          # Design System Glassmorphism Mobile-First
-│   │   └── App.jsx
-│   ├── index.html
-│   └── package.json
-└── README.md
+│   │   ├── services/          # api.js (manejo 401, despertar de Render y descargas privadas)
+│   │   └── utils/             # dateUtils.js (fechas locales sin desfase UTC)
+│   └── vercel.json
+├── server/                    # Backend Node.js + Express (desplegado en Render)
+│   ├── src/
+│   │   ├── config/            # database.js (PostgreSQL Supabase + respaldo SQLite local)
+│   │   ├── controllers/       # auth, citas, documentos, familiares, users
+│   │   ├── middlewares/       # authMiddleware (JWT + token_version), securityMiddleware, validateMiddleware
+│   │   ├── routes/            # Endpoints REST /api/*
+│   │   └── services/          # calendarService.js, storageService.js (Supabase Storage + magic bytes)
+│   ├── supabase/migrations/   # Migraciones SQL versionadas para PostgreSQL
+│   └── test-api.js            # Suite automatizada de pruebas QA y seguridad
+├── docs/DESPLIEGUE_Y_ARCHIVOS.md
+└── render.yaml
 ```
 
 ---
 
-## 🚀 Guía de Instalación y Ejecución Local
+## Ejecución en Local
 
-### Prerrequisitos
-- Node.js (v18 o superior)
-- npm o yarn
-
----
-
-### Paso 1: Iniciar el Servidor Backend
-
-En una terminal:
-```bash
+### 1. Backend (`/server`)
+```powershell
 cd server
-npm start
-```
-> El servidor iniciará en: `http://localhost:5000`  
-> Health Check disponible en: `http://localhost:5000/api/health`
-
----
-
-### Paso 2: Iniciar la Aplicación Frontend
-
-En otra terminal:
-```bash
-cd client
+npm install
+# Copia server/.env.example a server/.env y completa tus variables
 npm run dev
 ```
-> La aplicación web abrirá en: `http://localhost:3000` (Mobile-First Interface)
+> Si `DATABASE_URL` está vacío en `server/.env`, el servidor usa automáticamente SQLite local para desarrollo offline.
 
----
+### 2. Frontend (`/client`)
+```powershell
+cd client
+npm install
+# Copia client/.env.example a client/.env y agrega VITE_GOOGLE_CLIENT_ID
+npm run dev
+```
+Abre **http://localhost:3000**.
 
-### Paso 3: Ejecutar Pruebas Automatizadas QA & Security
-
-Con el servidor ejecutándose en la puerta 5000:
-```bash
+### 3. Pruebas QA y Seguridad
+```powershell
 cd server
 node test-api.js
 ```
-
----
-
-## 🔒 Características de Seguridad & UX Destacadas
-- **Token JWT en Headers**: Protege los endpoints del servidor contra acceso no autorizado.
-- **SQL Inyection Prevention**: Consultas preparadas y parametrizadas mediante SQLite helper.
-- **Checklist Dinámico**: Permite alternar la lista de chequeo de exámenes y documentos en tiempo real (`PATCH /api/documentos/:id/toggle`).
-- **Resiliencia Frontend**: Estados de carga con skeletons animadas, manejo centralizado de errores y respuesta táctil Mobile-First.

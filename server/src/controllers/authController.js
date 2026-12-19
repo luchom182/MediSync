@@ -1,15 +1,23 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
 const { get, run } = require('../config/database');
 const { JWT_SECRET } = require('../middlewares/authMiddleware');
+const { checkMaxLength } = require('../middlewares/validateMiddleware');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
 
 const getGoogleClient = () => new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
 const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
+
+const signUserToken = (user) =>
+  jwt.sign(
+    { id: user.id, email: user.email, rol: user.rol, tv: Number(user.token_version) || 1 },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
 
 // Registro de usuario tradicional
 const register = async (req, res, next) => {
@@ -24,6 +32,13 @@ const register = async (req, res, next) => {
         error: 'Todos los campos (nombre, email, password) son obligatorios.'
       });
     }
+
+    const lengthErr = checkMaxLength([
+      ['nombre', rawNombre, 150],
+      ['email', email, 254],
+      ['password', password, 128]
+    ]);
+    if (lengthErr) return res.status(400).json({ success: false, error: lengthErr });
 
     if (!EMAIL_REGEX.test(email)) {
       return res.status(400).json({
@@ -51,18 +66,19 @@ const register = async (req, res, next) => {
     const password_hash = await bcrypt.hash(password, salt);
 
     const result = await run(
-      'INSERT INTO users (nombre, email, password_hash, rol) VALUES (?, ?, ?, ?)',
+      'INSERT INTO users (nombre, email, password_hash, rol, token_version) VALUES (?, ?, ?, ?, 1)',
       [rawNombre, email, password_hash, 'paciente']
     );
 
-    const newUser = await get('SELECT id, nombre, email, rol, avatar_url, created_at FROM users WHERE id = ?', [result.lastID]);
-    const token = jwt.sign({ id: newUser.id, email: newUser.email, rol: newUser.rol }, JWT_SECRET, { expiresIn: '7d' });
+    const newUser = await get('SELECT id, nombre, email, rol, avatar_url, token_version, created_at FROM users WHERE id = ?', [result.lastID]);
+    const token = signUserToken(newUser);
+    const { token_version, ...safeUser } = newUser;
 
     res.status(201).json({
       success: true,
       message: 'Usuario registrado exitosamente.',
       token,
-      user: newUser
+      user: safeUser
     });
   } catch (err) {
     next(err);
@@ -98,7 +114,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const token = jwt.sign({ id: user.id, email: user.email, rol: user.rol }, JWT_SECRET, { expiresIn: '7d' });
+    const token = signUserToken(user);
 
     const userPayload = {
       id: user.id,
@@ -148,10 +164,10 @@ const googleAuth = async (req, res, next) => {
           return res.status(401).json({ success: false, error: 'Cuenta de Google no verificada.' });
         }
         email = normalizeEmail(payload.email);
-        nombre = payload.name || email.split('@')[0];
+        nombre = (payload.name || email.split('@')[0]).slice(0, 150);
         google_id = payload.sub;
         avatar_url = payload.picture || null;
-      } catch (e) {
+      } catch {
         return res.status(401).json({ success: false, error: 'Token de Google inválido o expirado.' });
       }
     } else if (allowMockGoogle && googleUser && googleUser.email) {
@@ -159,7 +175,7 @@ const googleAuth = async (req, res, next) => {
       if (!EMAIL_REGEX.test(email)) {
         return res.status(400).json({ success: false, error: 'Correo de prueba inválido.' });
       }
-      nombre = (googleUser.nombre || googleUser.name || 'Usuario Gmail').trim();
+      nombre = (googleUser.nombre || googleUser.name || 'Usuario Gmail').trim().slice(0, 150);
       google_id = googleUser.google_id || googleUser.sub || `google_dev_${Date.now()}`;
       avatar_url = googleUser.picture || googleUser.avatar_url || null;
     } else {
@@ -169,31 +185,43 @@ const googleAuth = async (req, res, next) => {
       });
     }
 
-    // Buscar si el usuario ya existe por email normalizado o google_id
     let user = await get('SELECT * FROM users WHERE LOWER(email) = ? OR google_id = ?', [email, google_id]);
 
     if (user) {
-      await run(
-        'UPDATE users SET google_id = COALESCE(?, google_id), avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
-        [google_id, avatar_url, user.id]
-      );
-      user = await get('SELECT id, nombre, email, rol, avatar_url, created_at FROM users WHERE id = ?', [user.id]);
+      // Protección anti pre-hijacking: si la cuenta existía sin google_id verificado,
+      // rotar password_hash y token_version para revocar cualquier contraseña previa no verificada.
+      if (!user.google_id) {
+        const rotatedHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+        await run(
+          `UPDATE users
+           SET google_id = ?, avatar_url = COALESCE(?, avatar_url), password_hash = ?, token_version = COALESCE(token_version, 1) + 1
+           WHERE id = ?`,
+          [google_id, avatar_url, rotatedHash, user.id]
+        );
+      } else {
+        await run(
+          'UPDATE users SET avatar_url = COALESCE(?, avatar_url) WHERE id = ?',
+          [avatar_url, user.id]
+        );
+      }
+      user = await get('SELECT id, nombre, email, rol, avatar_url, token_version, created_at FROM users WHERE id = ?', [user.id]);
     } else {
-      const randomPassword = await bcrypt.hash(`google_${Date.now()}_${Math.random()}`, 10);
+      const randomPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
       const result = await run(
-        'INSERT INTO users (nombre, email, password_hash, rol, google_id, avatar_url) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO users (nombre, email, password_hash, rol, google_id, avatar_url, token_version) VALUES (?, ?, ?, ?, ?, ?, 1)',
         [nombre, email, randomPassword, 'paciente', google_id, avatar_url]
       );
-      user = await get('SELECT id, nombre, email, rol, avatar_url, created_at FROM users WHERE id = ?', [result.lastID]);
+      user = await get('SELECT id, nombre, email, rol, avatar_url, token_version, created_at FROM users WHERE id = ?', [result.lastID]);
     }
 
-    const token = jwt.sign({ id: user.id, email: user.email, rol: user.rol }, JWT_SECRET, { expiresIn: '7d' });
+    const token = signUserToken(user);
+    const { token_version, ...safeUser } = user;
 
     res.json({
       success: true,
       message: 'Autenticación con Google exitosa.',
       token,
-      user
+      user: safeUser
     });
   } catch (err) {
     next(err);

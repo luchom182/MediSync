@@ -260,22 +260,35 @@ async function runAudit() {
     assert.strictEqual(delFileRes.status, 200);
     assert.strictEqual(delFileRes.body.documento.file_path, null);
 
-    // 10. Actualizar Perfil de Usuario
-    console.log('[10/12] Perfil PUT /api/users/profile...');
+    // 10. Actualizar Perfil + revocación de sesión anterior con token_version + ID inválido 400
+    console.log('[10/12] Perfil, revocación de JWT al cambiar clave y rechazo 400 en ID no numérico...');
+    const badIdRes = await request(port, 'GET', '/citas/abc', null, tokenA);
+    assert.strictEqual(badIdRes.status, 400, 'ID no numérico debe devolver 400 y no 500');
+
     const profileRes = await request(port, 'PUT', '/users/profile', {
-      nombre: 'Alejandra Pérez Gómez'
+      nombre: 'Alejandra Pérez Gómez',
+      password: 'NuevaPasswordSegura456'
     }, tokenA);
     assert.strictEqual(profileRes.status, 200);
     assert.strictEqual(profileRes.body.user.nombre, 'Alejandra Pérez Gómez');
+    assert.ok(profileRes.body.token, 'Debe emitir nuevo token al cambiar contraseña');
+
+    // Token anterior debe quedar revocado inmediatamente (401)
+    const revokedRes = await request(port, 'GET', '/auth/me', null, tokenA);
+    assert.strictEqual(revokedRes.status, 401, 'Token previo debe ser revocado por token_version');
+
+    // Nuevo token debe seguir funcionando (200)
+    const freshMeRes = await request(port, 'GET', '/auth/me', null, profileRes.body.token);
+    assert.strictEqual(freshMeRes.status, 200);
 
     // 11. Seguridad: Acceso sin Token JWT
     console.log('[11/12] Seguridad: Acceso sin Token JWT...');
     const unauthRes = await request(port, 'GET', '/familiares');
     assert.strictEqual(unauthRes.status, 401);
 
-    // 12. Estandarización 404
+    // 12. Estandarización 404 (usando el nuevo token vigente)
     console.log('[12/12] Estandarización 404...');
-    const notFoundRes = await request(port, 'GET', '/familiares/999999', null, tokenA);
+    const notFoundRes = await request(port, 'GET', '/familiares/999999', null, profileRes.body.token);
     assert.strictEqual(notFoundRes.status, 404);
 
     console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: 12/12 pruebas de seguridad y funcionalidad aprobadas.');

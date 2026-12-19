@@ -33,3 +33,8 @@ Thumbs.db
 # Build outputs
 dist/
 build/
+
+# Internal scratch/prompts and dated Graphify backups/caches
+CLAUDE/
+graphify-out/20*/
+graphify-out/cache/

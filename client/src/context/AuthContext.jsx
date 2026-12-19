@@ -85,7 +85,11 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
-  const updateUser = (updatedUser) => {
+  const updateUser = (updatedUser, newToken = null) => {
+    if (newToken) {
+      localStorage.setItem('token', newToken);
+      setToken(newToken);
+    }
     setUser((prev) => ({ ...prev, ...updatedUser }));
   };
 

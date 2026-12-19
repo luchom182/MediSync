@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { getLocalTodayYmd } from '../utils/dateUtils';
 
 const TIPOS = ['Consulta', 'Examen', 'Control', 'Procedimiento'];
 const ESPECIALIDADES = [
@@ -30,7 +31,7 @@ export const CreateAppointmentModal = ({
   onOpenFamilyManager
 }) => {
   const { showToast } = useToast();
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalTodayYmd();
 
   const [formData, setFormData] = useState({
     familiar_id: '',
