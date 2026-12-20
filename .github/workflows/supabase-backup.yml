@@ -72,8 +72,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$RCLONE_CONFIG_DATA" ]; then
-            echo "ERROR: Secret RCLONE_CONFIG_DATA no configurado."
-            if [ "$EVENT_NAME" = "schedule" ]; then exit 1; else exit 0; fi
+            echo "::warning::Secret RCLONE_CONFIG_DATA no configurado aún. Keep-alive y prueba de pg_dump cifrado completados; agrega RCLONE_CONFIG_DATA para subir los respaldos a Google Drive o Cloudflare R2."
+            exit 0
           fi
           DEST_REMOTE="${RCLONE_DEST_REMOTE:-backup-dest:medisync-backups}"
           S3_REMOTE="${SUPABASE_S3_REMOTE:-supabase-s3:documentos-medicos}"
