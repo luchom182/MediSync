@@ -23,6 +23,14 @@ export const DocumentsVaultView = ({
   const deferredSearch = useDeferredValue(search);
   const [openingId, setOpeningId] = useState(null);
 
+  useEffect(() => {
+    if (patientFilter === 'todos' || patientFilter === 'titular') return;
+    const exists = familiares.some((f) => String(f.id) === String(patientFilter));
+    if (!exists) {
+      setPatientFilter('todos');
+    }
+  }, [familiares, patientFilter]);
+
   const cachedVaultRef = useRef(cachedVault);
   cachedVaultRef.current = cachedVault;
 
@@ -172,6 +180,7 @@ export const DocumentsVaultView = ({
         </div>
       </div>
 
+      <h2 className="sr-only">Archivos guardados</h2>
       {loading ? (
         <div className="cards-grid two-col">
           <div className="skeleton" style={{ height: '130px' }} />

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'medisync-shell-v5';
-const ASSETS_CACHE_NAME = 'medisync-assets-v5';
+const CACHE_NAME = 'medisync-shell-v6';
+const ASSETS_CACHE_NAME = 'medisync-assets-v6';
 const VALID_CACHES = [CACHE_NAME, ASSETS_CACHE_NAME];
 const MAX_ASSET_ENTRIES = 40;
 const MAX_SHELL_ENTRIES = 30;
 const PRECACHE_URLS = ['/', '/manifest.json', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
+
+const offlineResponse = () => new Response('', { status: 503, statusText: 'Offline' });
 
 const trimCache = async (cacheName, maxEntries) => {
   const cache = await caches.open(cacheName);
@@ -23,11 +25,11 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => !VALID_CACHES.includes(k)).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => !VALID_CACHES.includes(k)).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -52,7 +54,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         } catch {
-          return new Response('', { status: 503, statusText: 'Offline' });
+          return offlineResponse();
         }
       })
     );
@@ -72,7 +74,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('/'))
+        .catch(async () => (await caches.match('/')) || offlineResponse())
     );
     return;
   }
@@ -92,7 +94,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(() => cached || offlineResponse());
       event.waitUntil(networkPromise.catch(() => {}));
       return cached || networkPromise;
     })

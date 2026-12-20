@@ -74,7 +74,7 @@ const ToastOverlays = ({ controllerRef }) => {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              style={{ background: 'none', border: 'none', color: 'inherit', opacity: 0.7, cursor: 'pointer', padding: '2px', display: 'flex' }}
+              style={{ background: 'none', border: 'none', color: 'inherit', opacity: 0.75, cursor: 'pointer', minWidth: '28px', minHeight: '28px', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               aria-label="Cerrar notificación"
             >
               <X size={15} />
@@ -110,9 +110,9 @@ const ToastOverlays = ({ controllerRef }) => {
               }}>
                 <AlertTriangle size={19} color={confirmState.danger ? 'var(--status-cancelled)' : 'var(--brand)'} />
               </div>
-              <h3 id="confirm-modal-title" className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+              <h2 id="confirm-modal-title" className="font-serif" style={{ fontSize: '1.12rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
                 {confirmState.title}
-              </h3>
+              </h2>
             </div>
 
             <p id="confirm-modal-desc" style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '20px', lineHeight: 1.55 }}>

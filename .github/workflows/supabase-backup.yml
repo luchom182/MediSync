@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           if [ -z "$SUPABASE_DIRECT_DB_URL" ]; then
             echo "ERROR: Secret SUPABASE_DIRECT_DB_URL no configurado."
-            if [ "$EVENT_NAME" = "schedule" ]; then exit 1; else exit 0; fi
+            exit 1
           fi
           psql "$SUPABASE_DIRECT_DB_URL" -c "SELECT NOW() AS keepalive_utc, pg_size_pretty(pg_database_size(current_database())) AS db_size;"
 
@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           if [ -z "$SUPABASE_DIRECT_DB_URL" ] || [ -z "$BACKUP_ENCRYPTION_KEY" ]; then
             echo "ERROR: Faltan secrets SUPABASE_DIRECT_DB_URL o BACKUP_ENCRYPTION_KEY."
-            if [ "$EVENT_NAME" = "schedule" ]; then exit 1; else exit 0; fi
+            exit 1
           fi
           DATE_TAG=$(date -u +%Y-%m-%d)
           mkdir -p /tmp/medisync-backup
@@ -98,14 +98,15 @@ jobs:
             fi
           fi
 
-          # 2. Sincronización incremental de PDFs/imágenes exigiendo remote cifrado (type = crypt)
+          # 2. Sincronización de PDFs/imágenes exigiendo remote cifrado (type = crypt) y archivando borrados por 30 días
           if rclone listremotes | grep -qx "${S3_NAME}:"; then
             if rclone config show "$DEST_NAME" | grep -Eq '^[[:space:]]*type[[:space:]]*=[[:space:]]*crypt[[:space:]]*$'; then
-              rclone copy "$S3_REMOTE" "${DEST_REMOTE}/storage/current" \
+              rclone sync "$S3_REMOTE" "${DEST_REMOTE}/storage/current" \
                 --backup-dir "${DEST_REMOTE}/storage/archive/${DATE_TAG}" \
                 --transfers 2 \
                 --checkers 4
               rclone delete --min-age 30d "${DEST_REMOTE}/storage/archive/"
+              rclone rmdirs --leave-root "${DEST_REMOTE}/storage/archive/"
             else
               echo "ERROR: El remote '$DEST_NAME' no es de tipo 'crypt'. Abortando copia sin cifrar de Storage."
               exit 1

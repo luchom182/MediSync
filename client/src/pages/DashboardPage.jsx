@@ -624,6 +624,7 @@ export const DashboardPage = () => {
             </div>
 
             {/* Lista de Citas */}
+            <h2 className="sr-only">Listado de registros médicos</h2>
             {loading ? (
               <div className="cards-grid">
                 <div className="skeleton" style={{ height: '132px' }} />

@@ -30,12 +30,13 @@ Tu proyecto Supabase ya tiene las tablas (`users`, `familiares`, `citas`, `docum
 
 1. Crea una cuenta en [render.com](https://render.com) conectada a tu GitHub (`luchom182/MediSync`).
 2. Selecciona **New + → Blueprint** y elige el repositorio `MediSync` (usará [render.yaml](../render.yaml) automáticamente).
-3. Completa las 4 variables secretas que Render te pedirá:
+3. Completa las variables secretas que Render te pedirá:
    - `DATABASE_URL`: URI del Transaction Pooler de Supabase.
+   - `PG_SSL_CA` *(opcional recomendada)*: certificado CA oficial de Supabase (PEM) para verificación TLS estricta del servidor PostgreSQL.
    - `SUPABASE_SERVICE_ROLE_KEY`: clave secreta de Supabase.
    - `GOOGLE_CLIENT_ID`: `477405131580-9btb8p23cunpgb4jppktthcv6d579hkf.apps.googleusercontent.com`
    - `CORS_ORIGIN`: tu URL de Vercel (ej. `https://medisync.vercel.app`) una vez desplegado el frontend.
-4. Al terminar, Render te dará una URL como `https://medisync-api.onrender.com`. Comprueba `https://medisync-api.onrender.com/api/health` (debe responder `"database": "postgres", "storage": "supabase"`).
+4. Al terminar, Render te dará una URL como `https://medisync-api.onrender.com`. Comprueba `https://medisync-api.onrender.com/api/health` (en producción responde `{"status":"OK","timestamp":"..."}`).
 
 ---
 

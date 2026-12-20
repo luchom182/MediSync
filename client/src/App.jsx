@@ -74,10 +74,36 @@ const FullscreenLoader = () => (
 );
 
 const AppContent = () => {
-  const { user, loading } = useAuth();
+  const { user, token, loading, connectionError, retryConnection, logout } = useAuth();
 
   if (loading) {
     return <FullscreenLoader />;
+  }
+
+  if (!user && token && connectionError) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+        <div role="alert" className="surface-card" style={{ maxWidth: '400px', width: '100%', textAlign: 'center', padding: '28px 24px' }}>
+          <div style={{ display: 'inline-flex', marginBottom: '12px' }}>
+            <BrandLogo size={42} showWordmark={false} />
+          </div>
+          <h1 className="font-serif" style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: '8px' }}>
+            No pudimos conectar con el servidor
+          </h1>
+          <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginBottom: '18px' }}>
+            Tu sesión sigue guardada. El servidor puede estar despertando o sin conexión temporalmente.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <button type="button" onClick={retryConnection} className="btn-primary" style={{ width: '100%' }}>
+              Reintentar conexión
+            </button>
+            <button type="button" onClick={logout} className="btn-secondary" style={{ width: '100%' }}>
+              Cambiar de cuenta
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

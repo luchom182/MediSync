@@ -57,8 +57,17 @@ const verifyToken = async (req, res, next) => {
 
   const token = authHeader.split(' ')[1];
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return res.status(401).json({
+      success: false,
+      error: 'Token inválido o expirado.'
+    });
+  }
+
+  try {
     let currentVersion = getCachedTokenVersion(decoded.id);
 
     if (currentVersion === null) {
@@ -85,10 +94,7 @@ const verifyToken = async (req, res, next) => {
     req.user = decoded;
     next();
   } catch (err) {
-    return res.status(401).json({
-      success: false,
-      error: 'Token inválido o expirado.'
-    });
+    next(err);
   }
 };
 

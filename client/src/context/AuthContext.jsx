@@ -29,6 +29,8 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState(false);
+  const [authRetryTick, setAuthRetryTick] = useState(0);
   const skipNextCheckRef = useRef(false);
 
   const clearSession = useCallback(() => {
@@ -36,6 +38,12 @@ export const AuthProvider = ({ children }) => {
     clearClientUsageCache();
     setToken(null);
     setUser(null);
+    setConnectionError(false);
+  }, []);
+
+  const retryConnection = useCallback(() => {
+    setConnectionError(false);
+    setAuthRetryTick((n) => n + 1);
   }, []);
 
   const logout = useCallback(() => {
@@ -84,12 +92,14 @@ export const AuthProvider = ({ children }) => {
 
     const checkAuth = async () => {
       setLoading(true);
+      setConnectionError(false);
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
         try {
           const res = await api.get('/auth/me', { signal: controller.signal });
           if (cancelled) return;
           if (res.success && res.user) {
             setUser(res.user);
+            setConnectionError(false);
           }
           setLoading(false);
           return;
@@ -109,7 +119,8 @@ export const AuthProvider = ({ children }) => {
               return;
             }
           } else {
-            showToast('No pudimos conectar con el servidor. Intenta recargar en unos segundos.', 'error');
+            setConnectionError(true);
+            showToast('No pudimos conectar con el servidor. Puedes reintentar en unos segundos.', 'error');
             setLoading(false);
             return;
           }
@@ -123,7 +134,7 @@ export const AuthProvider = ({ children }) => {
       cancelled = true;
       controller.abort();
     };
-  }, [token, showToast]);
+  }, [token, authRetryTick, showToast]);
 
   const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
@@ -168,8 +179,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, login, register, loginWithGoogle, updateUser, logout }),
-    [user, token, loading, login, register, loginWithGoogle, updateUser, logout]
+    () => ({ user, token, loading, connectionError, retryConnection, login, register, loginWithGoogle, updateUser, logout }),
+    [user, token, loading, connectionError, retryConnection, login, register, loginWithGoogle, updateUser, logout]
   );
 
   return (

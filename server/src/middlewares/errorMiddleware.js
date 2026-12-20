@@ -8,10 +8,14 @@ const errorHandler = (err, req, res, next) => {
     console.error('[SERVER ERROR]:', err);
   }
 
-  if (err && err.code === 'LIMIT_FILE_SIZE') {
+  if (err && (err.code === 'LIMIT_FILE_SIZE' || err.name === 'MulterError')) {
+    const multerMsg =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'El archivo supera el tamaño máximo permitido de 10 MB.'
+        : 'Error al procesar el archivo adjunto. Verifica el campo y formato enviado.';
     return res.status(400).json({
       success: false,
-      error: 'El archivo supera el tamaño máximo permitido de 10 MB.'
+      error: multerMsg
     });
   }
 

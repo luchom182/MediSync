@@ -240,6 +240,7 @@ if (usePostgres) {
     db.run('CREATE INDEX IF NOT EXISTS citas_user_id_fecha_idx ON citas (user_id, fecha, hora);', () => {});
     db.run('CREATE INDEX IF NOT EXISTS citas_familiar_id_idx ON citas (familiar_id);', () => {});
     db.run('CREATE INDEX IF NOT EXISTS citas_user_familiar_idx ON citas (user_id, familiar_id);', () => {});
+    db.run('CREATE INDEX IF NOT EXISTS citas_user_estado_idx ON citas (user_id, estado);', () => {});
     db.run('CREATE INDEX IF NOT EXISTS documentos_cita_id_idx ON documentos (cita_id);', () => {});
     db.run('CREATE INDEX IF NOT EXISTS documentos_vault_files_idx ON documentos (cita_id, created_at DESC, id DESC) WHERE file_path IS NOT NULL;', () => {});
   });

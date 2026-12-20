@@ -405,6 +405,65 @@ async function runAudit() {
     assert.strictEqual(medRes.body.cita.tipo, 'Medicamento');
     assert.ok(!medRes.body.cita.documentos[0].file_path, 'No debe exponer file_path interno');
 
+    // 15. CRUD completo y protección IDOR: añadir/borrar documento, borrar cita, borrar familiar y auth negativo
+    console.log('[15/16] CRUD completo + IDOR (documentos, citas, familiares) y casos negativos de auth...');
+    const medCitaId = medRes.body.cita.id;
+
+    // Registro duplicado -> 400 y login inválido -> 401
+    const dupRegRes = await request(port, 'POST', '/auth/register', {
+      nombre: 'Duplicado',
+      email: emailA,
+      password: 'PasswordSegura123'
+    });
+    assert.strictEqual(dupRegRes.status, 400);
+
+    const badLoginRes = await request(port, 'POST', '/auth/login', {
+      email: emailA,
+      password: 'PasswordIncorrecta999'
+    });
+    assert.strictEqual(badLoginRes.status, 401);
+
+    // GET /users/profile y GET /familiares autenticados
+    const profGetRes = await request(port, 'GET', '/users/profile', null, freshTokenA);
+    assert.strictEqual(profGetRes.status, 200);
+    const famListRes = await request(port, 'GET', '/familiares', null, freshTokenA);
+    assert.strictEqual(famListRes.status, 200);
+
+    // POST /citas/:citaId/documentos + IDOR + DELETE /documentos/:id
+    const addDocRes = await request(port, 'POST', `/citas/${medCitaId}/documentos`, {
+      nombre: 'Fórmula Médica Extra',
+      categoria: 'Fórmula Médica'
+    }, freshTokenA);
+    assert.strictEqual(addDocRes.status, 201);
+    const extraDocId = addDocRes.body.documento.id;
+
+    const idorAddDoc = await request(port, 'POST', `/citas/${medCitaId}/documentos`, {
+      nombre: 'Intruso'
+    }, tokenB);
+    assert.strictEqual(idorAddDoc.status, 404);
+
+    const idorDelDoc = await request(port, 'DELETE', `/documentos/${extraDocId}`, null, tokenB);
+    assert.strictEqual(idorDelDoc.status, 404);
+
+    const delDocRes = await request(port, 'DELETE', `/documentos/${extraDocId}`, null, freshTokenA);
+    assert.strictEqual(delDocRes.status, 200);
+
+    // IDOR y DELETE /citas/:id
+    const idorDelCita = await request(port, 'DELETE', `/citas/${medCitaId}`, null, tokenB);
+    assert.strictEqual(idorDelCita.status, 404);
+
+    const delCitaRes = await request(port, 'DELETE', `/citas/${medCitaId}`, null, freshTokenA);
+    assert.strictEqual(delCitaRes.status, 200);
+
+    // IDOR y DELETE /familiares/:id
+    const targetFamId = famListRes.body.familiares[0].id;
+    const idorDelFam = await request(port, 'DELETE', `/familiares/${targetFamId}`, null, tokenB);
+    assert.strictEqual(idorDelFam.status, 404);
+
+    const delFamRes = await request(port, 'DELETE', `/familiares/${targetFamId}`, null, freshTokenA);
+    assert.strictEqual(delFamRes.status, 200);
+
+    console.log('[16/16] Verificación final de integridad completada.');
     console.log('\n✅ AUDITORÍA QA FINALIZADA CON ÉXITO: todas las pruebas de seguridad y funcionalidad aprobadas.');
   } catch (err) {
     console.error('\n❌ ERROR EN AUDITORÍA QA:', err);

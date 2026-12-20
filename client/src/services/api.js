@@ -145,24 +145,47 @@ export const api = {
   },
 
   openProtectedFile: async (docId) => {
-    const res = await api.get(`/documentos/${docId}/file`);
-    if (res.mode === 'signed_url' && res.url) {
-      window.open(res.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    if (res.mode === 'stream' && res.downloadPath) {
-      const fileResp = await fetchWithMonitor(`${API_BASE_URL}${res.downloadPath}`, {
-        method: 'GET',
-        headers: getAuthHeader()
-      });
-      if (!fileResp.ok) {
-        throw new Error('No se pudo descargar el archivo.');
+    // Abrir pestaña síncronamente dentro del gesto de usuario (evita bloqueo en Safari/iOS PWA)
+    const popup = window.open('', '_blank', 'noopener,noreferrer');
+    try {
+      const res = await api.get(`/documentos/${docId}/file`);
+      if (res.mode === 'signed_url' && res.url) {
+        if (popup && !popup.closed) {
+          popup.location.replace(res.url);
+        } else {
+          window.location.assign(res.url);
+        }
+        return;
       }
-      const blob = await fileResp.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      window.open(objectUrl, '_blank', 'noopener,noreferrer');
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+
+      if (res.mode === 'stream' && res.downloadPath) {
+        const fileResp = await fetchWithMonitor(`${API_BASE_URL}${res.downloadPath}`, {
+          method: 'GET',
+          headers: getAuthHeader()
+        });
+        if (!fileResp.ok) {
+          throw new Error('No se pudo descargar el archivo.');
+        }
+        const blob = await fileResp.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        if (popup && !popup.closed) {
+          popup.location.replace(objectUrl);
+        } else {
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = res.file_name || 'documento';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+        return;
+      }
+
+      if (popup && !popup.closed) popup.close();
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      throw err;
     }
   }
 };

@@ -23,6 +23,7 @@ export const AuthPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [googleReady, setGoogleReady] = useState(false);
+  const [googleFailed, setGoogleFailed] = useState(false);
   const googleWrapperRef = useRef(null);
   const googleButtonRef = useRef(null);
   const loginWithGoogleRef = useRef(loginWithGoogle);
@@ -155,8 +156,11 @@ export const AuthPage = () => {
 
     const timer = setInterval(() => {
       attempts += 1;
-      if (initGoogle() || attempts >= maxAttempts) {
+      if (initGoogle()) {
         clearInterval(timer);
+      } else if (attempts >= maxAttempts) {
+        clearInterval(timer);
+        if (!cancelled) setGoogleFailed(true);
       }
     }, 200);
 
@@ -261,7 +265,7 @@ export const AuthPage = () => {
             </p>
           </div>
 
-          {hasGoogleClientId && (
+          {hasGoogleClientId && !googleFailed && (
             <div ref={googleWrapperRef} style={{ width: '100%', marginBottom: '18px' }}>
               {!googleReady && (
                 <div className="skeleton" style={{ width: '100%', height: '44px', borderRadius: '9999px' }} />
@@ -280,7 +284,7 @@ export const AuthPage = () => {
             </div>
           )}
 
-          {hasGoogleClientId && (
+          {hasGoogleClientId && !googleFailed && (
             <div style={{ display: 'flex', alignItems: 'center', margin: '16px 0', color: 'var(--ink-muted)', fontSize: '0.75rem' }}>
               <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
               <span style={{ padding: '0 12px', fontWeight: 600 }}>o continúa con correo</span>
@@ -361,6 +365,7 @@ export const AuthPage = () => {
                     id="auth-nombre"
                     type="text"
                     name="nombre"
+                    autoComplete="name"
                     placeholder="Tu nombre completo"
                     value={formData.nombre}
                     onChange={handleChange}
@@ -380,6 +385,7 @@ export const AuthPage = () => {
                   id="auth-email"
                   type="email"
                   name="email"
+                  autoComplete="email"
                   placeholder="ejemplo@gmail.com"
                   value={formData.email}
                   onChange={handleChange}
@@ -400,6 +406,7 @@ export const AuthPage = () => {
                   id="auth-password"
                   type="password"
                   name="password"
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
                   placeholder="••••••••"
                   value={formData.password}
                   onChange={handleChange}

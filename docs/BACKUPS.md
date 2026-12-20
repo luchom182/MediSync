@@ -24,6 +24,11 @@ gpg --decrypt --output medisync_db.dump medisync_db_YYYY-MM-DD.dump.gpg
 # 2. Restaurar sobre la base de datos PostgreSQL destino
 pg_restore --clean --if-exists --no-owner --no-privileges \
   --dbname="$SUPABASE_DIRECT_DB_URL" medisync_db.dump
+
+# 3. Si restauras en un proyecto Supabase nuevo, re-aplicar el bloqueo de roles públicos (RLS default-deny):
+psql "$SUPABASE_DIRECT_DB_URL" -c "
+  REVOKE ALL ON TABLE public.users, public.familiares, public.citas, public.documentos FROM anon, authenticated;
+"
 ```
 
-> Recomendación: realiza una prueba de restauración local cada 3 meses para confirmar que tu `BACKUP_ENCRYPTION_KEY` y tus respaldos funcionan correctamente.
+> Nota: Si aún no configuras `RCLONE_CONFIG_DATA`, el workflow ejecuta el Keep-Alive diario y valida el `pg_dump` cifrado en verde con un aviso (`::warning::`). Al configurar `RCLONE_CONFIG_DATA` con un remote `[backup-dest]` tipo `crypt` y `[supabase-s3]`, activa además la subida diaria del dump y `rclone sync` con archivo de borrados por 30 días en `storage/archive/`.

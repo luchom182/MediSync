@@ -68,6 +68,7 @@ const getCitas = async (req, res, next) => {
         c.hora,
         c.lugar,
         c.estado,
+        c.notas,
         c.google_calendar_event_id,
         c.created_at,
         f.nombre AS familiar_nombre,
@@ -138,14 +139,17 @@ const getCitas = async (req, res, next) => {
 
     const rawCitas = await query(sql, params);
 
-    const citas = rawCitas.map(c => ({
-      ...c,
-      tipo: c.tipo || 'Consulta',
-      total_documentos: Number(c.total_documentos) || 0,
-      documentos_completados: Number(c.documentos_completados) || 0,
-      archivos_adjuntos: Number(c.archivos_adjuntos) || 0,
-      google_calendar_url: getCalendarUrlForCita(c)
-    }));
+    const citas = rawCitas.map((c) => {
+      const { notas: _omitNotas, ...citaPublic } = c;
+      return {
+        ...citaPublic,
+        tipo: c.tipo || 'Consulta',
+        total_documentos: Number(c.total_documentos) || 0,
+        documentos_completados: Number(c.documentos_completados) || 0,
+        archivos_adjuntos: Number(c.archivos_adjuntos) || 0,
+        google_calendar_url: getCalendarUrlForCita(c)
+      };
+    });
 
     res.json({
       success: true,

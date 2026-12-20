@@ -1,16 +1,16 @@
-# Graph Report - APP_CITAS  (2026-12-19)
+# Graph Report - APP_CITAS  (2026-12-20)
 
 ## Corpus Check
-- 65 files · ~34,243 words
+- 65 files · ~34,958 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 431 nodes · 783 edges · 27 communities (19 shown, 8 thin omitted)
+- 433 nodes · 785 edges · 26 communities (18 shown, 8 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 44 edges (avg confidence: 0.5)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0c5757d2`
+- Built from commit: `54b1d1b9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -35,7 +35,6 @@
 - Reglas de Evaluación Multi-Agente (Harness Reviewers) para MediSync
 - usersController.js
 - test-api.js
-- calendarService.js
 - Copias de Seguridad Automáticas ($0/mes) — MediSync
 - ☁️ Guía de Despliegue Gratuito y Gestión de Archivos (Fotos & PDFs) - MediSync
 - test-api.js
@@ -55,10 +54,10 @@
 10. `createCita()` - 9 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `verifyDocOwnership()` --calls--> `get()`  [EXTRACTED]
-  server/src/routes/documentosRoutes.js → server/src/config/database.js
 - `AppContent()` --calls--> `useAuth()`  [EXTRACTED]
   client/src/App.jsx → client/src/context/AuthContext.jsx
+- `verifyDocOwnership()` --calls--> `get()`  [EXTRACTED]
+  server/src/routes/documentosRoutes.js → server/src/config/database.js
 - `AppointmentDetailModal()` --calls--> `formatDateParts()`  [EXTRACTED]
   client/src/components/AppointmentDetailModal.jsx → client/src/utils/dateUtils.js
 - `AppointmentDetailModal()` --calls--> `formatHourShort()`  [EXTRACTED]
@@ -69,7 +68,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (27 total, 8 thin omitted)
+## Communities (26 total, 8 thin omitted)
 
 ### Community 0 - "DashboardPage.jsx"
 Cohesion: 0.11
@@ -80,16 +79,16 @@ Cohesion: 0.11
 Nodes (28): bcrypt, { checkMaxLength }, crypto, { get, run }, getGoogleClient(), getMe(), googleAuth(), jwt (+20 more)
 
 ### Community 2 - "dependencies"
-Cohesion: 0.07
-Nodes (29): bcryptjs, cors, dotenv, express, google-auth-library, jsonwebtoken, multer, pg (+21 more)
+Cohesion: 0.06
+Nodes (30): bcryptjs, cors, dotenv, express, google-auth-library, jsonwebtoken, multer, pg (+22 more)
 
 ### Community 3 - "client/package.json"
 Cohesion: 0.10
 Nodes (20): dependencies, lucide-react, react, react-dom, devDependencies, vite, @vitejs/plugin-react, name (+12 more)
 
 ### Community 4 - "authController.js"
-Cohesion: 0.09
-Nodes (46): convertPlaceholdersToPg(), DATABASE_URL, get(), path, { Pool }, query(), run(), createCita() (+38 more)
+Cohesion: 0.08
+Nodes (50): convertPlaceholdersToPg(), DATABASE_URL, get(), path, { Pool }, query(), run(), createCita() (+42 more)
 
 ### Community 5 - "backend:routes:api"
 Cohesion: 0.13
@@ -108,8 +107,8 @@ Cohesion: 0.07
 Nodes (50): deleteDocumento(), deleteDocumentoFile(), downloadDocumentoFile(), findOwnedDocument(), fs, getAllDocumentos(), getDocumentoFileUrl(), { getStorageUsage, invalidateStorageUsageCache } (+42 more)
 
 ### Community 17 - "DashboardPage.jsx"
-Cohesion: 0.09
-Nodes (38): AppContent(), AppointmentDetailModal(), buildEditForm(), summarizeDocs(), CreateAppointmentModal(), ALLOWED_TYPES, DocumentChecklist(), DocumentsVaultView() (+30 more)
+Cohesion: 0.10
+Nodes (37): AppointmentDetailModal(), buildEditForm(), summarizeDocs(), CreateAppointmentModal(), ALLOWED_TYPES, DocumentChecklist(), DocumentsVaultView(), EMPTY_FORM (+29 more)
 
 ### Community 18 - "Reglas de Evaluación Multi-Agente (Harness Reviewers) para MediSync"
 Cohesion: 0.50
@@ -123,10 +122,6 @@ Nodes (19): bcrypt, { checkMaxLength }, { get, run }, { getStorageUsage }, getSt
 Cohesion: 0.36
 Nodes (7): app, assert, http, request(), { run }, runAudit(), uploadMultipart()
 
-### Community 21 - "calendarService.js"
-Cohesion: 0.70
-Nodes (4): buildEventText(), buildLocalCalendarInterval(), generateGoogleCalendarUrl(), pad2()
-
 ### Community 22 - "Copias de Seguridad Automáticas ($0/mes) — MediSync"
 Cohesion: 0.40
 Nodes (4): Copias de Seguridad Automáticas ($0/mes) — MediSync, Cómo restaurar un backup (DR Drill), Qué hace el workflow cada día (02:00 AM Colombia), Secretos a configurar en GitHub (`Settings → Secrets and variables → Actions`)
@@ -137,14 +132,14 @@ Nodes (6): 1. Arquitectura en la Nube, 2. Credenciales a copiar desde Supabase, 
 
 ### Community 26 - "test-api.js"
 Cohesion: 0.12
-Nodes (13): App(), AuthPage, DashboardPage, ErrorBoundary, BrandLogo(), NAV_ITEMS, Navbar, ThemeContext (+5 more)
+Nodes (14): App(), AppContent(), AuthPage, DashboardPage, ErrorBoundary, BrandLogo(), NAV_ITEMS, Navbar (+6 more)
 
 ### Community 28 - "manifest.json"
 Cohesion: 0.18
 Nodes (10): background_color, description, display, icons, lang, name, scope, short_name (+2 more)
 
 ## Knowledge Gaps
-- **193 isolated node(s):** `name`, `private`, `version`, `type`, `dev` (+188 more)
+- **194 isolated node(s):** `name`, `private`, `version`, `type`, `dev` (+189 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -152,16 +147,16 @@ Nodes (10): background_color, description, display, icons, lang, name, scope, sh
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `get()` connect `authController.js` to `get`, `usersController.js`, `ErrorBoundary`, `app.js`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Why does `run()` connect `authController.js` to `get`, `usersController.js`, `test-api.js`, `ErrorBoundary`?**
   _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **Why does `useAuth()` connect `DashboardPage.jsx` to `DashboardPage.jsx`, `test-api.js`?**
   _High betweenness centrality (0.006) - this node is a cross-community bridge._
 - **What connects `name`, `private`, `version` to the rest of the system?**
-  _193 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _194 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `DashboardPage.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11494252873563218 - nodes in this community are weakly interconnected._
 - **Should `get` be split into smaller, more focused modules?**
   _Cohesion score 0.1053763440860215 - nodes in this community are weakly interconnected._
 - **Should `dependencies` be split into smaller, more focused modules?**
-  _Cohesion score 0.06666666666666667 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._

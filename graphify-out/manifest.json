@@ -5,8 +5,8 @@
     "semantic_hash": ""
   },
   "client/src/App.jsx": {
-    "mtime": 1797701701.5626097,
-    "ast_hash": "602dfd2350cf52abbb5db446988c584c",
+    "mtime": 1797788723.378426,
+    "ast_hash": "10f21b65aeeca90392b63d695fcdb4bc",
     "semantic_hash": ""
   },
   "client/src/components/AppointmentCard.jsx": {
@@ -35,8 +35,8 @@
     "semantic_hash": ""
   },
   "client/src/context/AuthContext.jsx": {
-    "mtime": 1797709440.0089495,
-    "ast_hash": "0ee1483abfbe9c7bbd6d7be29ccad2a6",
+    "mtime": 1797788723.322034,
+    "ast_hash": "4769f066fb3d7d5e8e08c87d916f4189",
     "semantic_hash": ""
   },
   "client/src/main.jsx": {
@@ -45,18 +45,18 @@
     "semantic_hash": ""
   },
   "client/src/pages/AuthPage.jsx": {
-    "mtime": 1797709546.540076,
-    "ast_hash": "94049418f76e4b9de01aab7ea7d3dddb",
+    "mtime": 1797788767.8581982,
+    "ast_hash": "3276902fdc47585036804b7c99b67265",
     "semantic_hash": ""
   },
   "client/src/pages/DashboardPage.jsx": {
-    "mtime": 1797709944.406494,
-    "ast_hash": "f2386e5dcfd2a718671c7a5f7e35e14a",
+    "mtime": 1797788723.514495,
+    "ast_hash": "dca659314419159f763730144153cefd",
     "semantic_hash": ""
   },
   "client/src/services/api.js": {
-    "mtime": 1797709439.864768,
-    "ast_hash": "103d4521e176ebaf11d9f145d9dc76ce",
+    "mtime": 1797788723.251461,
+    "ast_hash": "3cf86e50e54d813060bdc48c9723027c",
     "semantic_hash": ""
   },
   "client/vite.config.js": {
@@ -65,8 +65,8 @@
     "semantic_hash": ""
   },
   "server/package.json": {
-    "mtime": 1797693232.857211,
-    "ast_hash": "3eda33e527a8356690723cec90beb84d",
+    "mtime": 1797788562.4840963,
+    "ast_hash": "3d100049dcee03cf18fb927af6d724e1",
     "semantic_hash": ""
   },
   "server/src/app.js": {
@@ -75,8 +75,8 @@
     "semantic_hash": ""
   },
   "server/src/config/database.js": {
-    "mtime": 1797709370.4835656,
-    "ast_hash": "cb3ae21f633a674e1e9f99d72b9bb84a",
+    "mtime": 1797788548.428451,
+    "ast_hash": "137852cefa9d2a36f26cb7d4007c0f6f",
     "semantic_hash": ""
   },
   "server/src/controllers/authController.js": {
@@ -85,8 +85,8 @@
     "semantic_hash": ""
   },
   "server/src/controllers/citasController.js": {
-    "mtime": 1797709370.4263494,
-    "ast_hash": "cb9e65f065674e665c3af1a26d4d4974",
+    "mtime": 1797788548.3573146,
+    "ast_hash": "61f9aec864e5d48495c92af818f28ce7",
     "semantic_hash": ""
   },
   "server/src/controllers/documentosController.js": {
@@ -100,13 +100,13 @@
     "semantic_hash": ""
   },
   "server/src/middlewares/authMiddleware.js": {
-    "mtime": 1797693154.5506942,
-    "ast_hash": "0cee13cba0d7ee3990c2d10257075d50",
+    "mtime": 1797788562.4014368,
+    "ast_hash": "ee5930e4f18b90fd2530f0d53b0bfbf9",
     "semantic_hash": ""
   },
   "server/src/middlewares/errorMiddleware.js": {
-    "mtime": 1797701569.360276,
-    "ast_hash": "1dd3aa9924ffe0f8c29ab31a6af7c196",
+    "mtime": 1797788548.2968688,
+    "ast_hash": "c788ab6f0240fda58aa747d02919d3aa",
     "semantic_hash": ""
   },
   "server/src/routes/authRoutes.js": {
@@ -130,8 +130,8 @@
     "semantic_hash": ""
   },
   "server/test-api.js": {
-    "mtime": 1797701902.7512047,
-    "ast_hash": "a1f2f745285984df8db9a33dfdec2d31",
+    "mtime": 1797788804.5177202,
+    "ast_hash": "9856d788aeb924820f52d65abc7589d4",
     "semantic_hash": ""
   },
   ".agents/rules/graphify.md": {
@@ -145,8 +145,8 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797691459.072531,
-    "ast_hash": "4c48e433b89c97d934ed10ef8ccd415e",
+    "mtime": 1797788768.037245,
+    "ast_hash": "ec5232a43bd574df6f94766d0a6b7625",
     "semantic_hash": ""
   },
   "client/index.html": {
@@ -165,8 +165,8 @@
     "semantic_hash": ""
   },
   "docs/DESPLIEGUE_Y_ARCHIVOS.md": {
-    "mtime": 1797643293.1981509,
-    "ast_hash": "f0885db62a70905c558340a10b8f0583",
+    "mtime": 1797788767.9669206,
+    "ast_hash": "df590248459d828439704033eb4c313a",
     "semantic_hash": ""
   },
   "server/src/services/calendarService.js": {
@@ -195,8 +195,8 @@
     "semantic_hash": ""
   },
   "client/src/context/ToastContext.jsx": {
-    "mtime": 1797709944.5757558,
-    "ast_hash": "ec9e0e45a8e55eccc58937b921e736c7",
+    "mtime": 1797788723.6396885,
+    "ast_hash": "03612fd5b04c68bffaa622598560ffec",
     "semantic_hash": ""
   },
   "client/src/utils/dateUtils.js": {
@@ -230,8 +230,8 @@
     "semantic_hash": ""
   },
   "client/public/manifest.json": {
-    "mtime": 1797691439.0228312,
-    "ast_hash": "38f4d96c73731cf01a19facab64bf1c7",
+    "mtime": 1797788738.331211,
+    "ast_hash": "967946b8bad20c8d7366176fc8e17ea7",
     "semantic_hash": ""
   },
   "client/src/components/BrandLogo.jsx": {
@@ -245,8 +245,8 @@
     "semantic_hash": ""
   },
   "client/src/components/DocumentsVaultView.jsx": {
-    "mtime": 1797709439.9105375,
-    "ast_hash": "bed7e8a7386e28bcc2d3f8e6c246ddd3",
+    "mtime": 1797788723.577842,
+    "ast_hash": "a6e7add65d698deb56c09233ee2c52a5",
     "semantic_hash": ""
   },
   "client/src/components/FamilyView.jsx": {
@@ -270,8 +270,8 @@
     "semantic_hash": ""
   },
   "client/public/sw.js": {
-    "mtime": 1797709944.1362107,
-    "ast_hash": "b2142f04438af601b7425bbec0b6b2e3",
+    "mtime": 1797788723.712533,
+    "ast_hash": "9f288891522183307bf0759fabb30500",
     "semantic_hash": ""
   },
   "server/src/middlewares/validateMiddleware.js": {
@@ -335,13 +335,13 @@
     "semantic_hash": ""
   },
   ".github/workflows/supabase-backup.yml": {
-    "mtime": 1797709370.5472782,
-    "ast_hash": "ea2ff5a22717a827f67f23404ff21303",
+    "mtime": 1797788548.4924152,
+    "ast_hash": "05348959e7420c76b9e6a7b7571e10b7",
     "semantic_hash": ""
   },
   "docs/BACKUPS.md": {
-    "mtime": 1797701507.9362383,
-    "ast_hash": "230010ad35f3661a34b3791e8fb87411",
+    "mtime": 1797788738.4196353,
+    "ast_hash": "549f187d72e205f0efd1a1b36708a187",
     "semantic_hash": ""
   },
   "client/src/hooks/useModalA11y.js": {
